@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "network-security-scanner"
+version = "4.0.0"
+description = "Hardened zero-dependency Python asyncio TCP scanner with SSE streaming Web Console, two-stage TLS inspection, SQLite scan history, and Drift UI."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+keywords = ["cybersecurity", "networking", "port-scanner", "asyncio", "soc", "reconnaissance", "sse", "sqlite"]
+
+[project.scripts]
+netscan = "netscan.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["netscan*"]

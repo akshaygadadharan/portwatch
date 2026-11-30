@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Network Security Scan Report — 192.168.56.10, 192.168.56.20</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #0f1623;
+      --panel-alt: #131c2e;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --critical: #ef4444;
+      --high: #f97316;
+      --medium: #eab308;
+      --low: #22d3ee;
+      --info: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 20px 64px;
+      background: radial-gradient(circle at top right, #0f1c30 0%, var(--bg) 50%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    h1 { margin: 4px 0 0; font-size: 26px; font-weight: 700; }
+    .meta { font-size: 13px; color: var(--muted); text-align: right; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .kpi-value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 22px;
+    }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter-btn {
+      background: var(--panel-alt);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      color: #fff;
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .search-input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      min-width: 240px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .diff-card, .host-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .diff-header, .host-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(56, 189, 248, 0.04);
+    }
+    .diff-header h2, .host-header h2 {
+      margin: 0;
+      font-size: 17px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .host-title-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .hostname-pill {
+      font-size: 12px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .diff-body { padding: 14px 20px; }
+    .diff-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .diff-item { font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .delta-row { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .delta-chip {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    .mono, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+    code { background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px; color: #bae6fd; }
+    .muted { color: var(--muted); }
+    .sub-meta { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .warn-meta { color: #fde047; }
+    .badge, .score-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .badge-critical { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .badge-high { background: rgba(249,115,22,0.16); color: #fdba74; border: 1px solid rgba(249,115,22,0.4); }
+    .badge-medium { background: rgba(234,179,8,0.16); color: #fde047; border: 1px solid rgba(234,179,8,0.4); }
+    .badge-low { background: rgba(34,211,238,0.16); color: #67e8f9; border: 1px solid rgba(34,211,238,0.4); }
+    .badge-info, .badge-minimal { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+    footer { margin-top: 28px; font-size: 12px; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="eyebrow">Authorized Lab Reconnaissance &amp; Exposure Triage</div>
+        <h1>Targets: 192.168.56.10, 192.168.56.20</h1>
+      </div>
+      <div class="meta">
+        <div>Generated: 2026-11-30T08:05:00+00:00</div>
+        <div>Engine: NetScan v2.1.0 &middot; Duration: 1.34s</div>
+      </div>
+    </header>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Hosts Scanned</div><div class="kpi-value">2</div></div>
+      <div class="kpi"><div class="kpi-label">Open TCP Ports</div><div class="kpi-value">8</div></div>
+      <div class="kpi"><div class="kpi-label">Critical</div><div class="kpi-value" style="color:var(--critical)">2</div></div>
+      <div class="kpi"><div class="kpi-label">High</div><div class="kpi-value" style="color:var(--high)">2</div></div>
+      <div class="kpi"><div class="kpi-label">Medium</div><div class="kpi-value" style="color:var(--medium)">3</div></div>
+      <div class="kpi"><div class="kpi-label">Low / Info</div><div class="kpi-value" style="color:var(--info)">1</div></div>
+    </div>
+
+    
+        <section class="diff-card">
+          <div class="diff-header">
+            <h2>Attack Surface Drift (vs Baseline)</h2>
+            <span class="muted">Baseline: 2026-11-29T08:00:00+00:00</span>
+          </div>
+          <div class="diff-body"><ul class='diff-list'><li class='diff-item diff-new'><span class='badge badge-critical'>+ NEW</span> <code>192.168.56.10:8080/tcp</code> (http-proxy) &mdash; <span class='badge badge-medium'>Medium</span></li><li class='diff-item diff-new'><span class='badge badge-critical'>+ NEW</span> <code>192.168.56.20:21/tcp</code> (ftp) &mdash; <span class='badge badge-high'>High</span></li><li class='diff-item diff-new'><span class='badge badge-critical'>+ NEW</span> <code>192.168.56.20:6379/tcp</code> (redis) &mdash; <span class='badge badge-critical'>Critical</span></li><li class='diff-item diff-closed'><span class='badge badge-info'>- CLOSED</span> <code>192.168.56.20:23/tcp</code> (telnet)</li></ul><div class='delta-row'><span class='delta-chip'><code>192.168.56.10</code>: 17 &rarr; 25 (+8)</span><span class='delta-chip'><code>192.168.56.20</code>: 65 &rarr; 80 (+15)</span></div></div>
+        </section>
+        
+
+    <div class="toolbar">
+      <div class="filter-group" id="riskFilters">
+        <button class="filter-btn active" data-filter="ALL">All</button>
+        <button class="filter-btn" data-filter="Critical">Critical</button>
+        <button class="filter-btn" data-filter="High">High</button>
+        <button class="filter-btn" data-filter="Medium">Medium</button>
+        <button class="filter-btn" data-filter="Low">Low</button>
+        <button class="filter-btn" data-filter="Info">Info</button>
+      </div>
+      <input type="search" id="searchInput" class="search-input" placeholder="Search IP, port, service, MITRE, banner..." />
+    </div>
+
+    
+            <section class="host-card">
+              <div class="host-header">
+                <div class="host-title-group">
+                  <h2>192.168.56.10</h2>
+                  <span class='hostname-pill'>lab-web01.local</span>
+                  <span class="muted">4 open TCP port(s)</span>
+                </div>
+                <div class="score-pill badge-high">
+                  Exposure: High (25/100)
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Port / RTT</th>
+                      <th>Service</th>
+                      <th>Risk</th>
+                      <th>MITRE</th>
+                      <th>Banner / TLS / Headers</th>
+                      <th>Defensive Guidance</th>
+                    </tr>
+                  </thead>
+                  <tbody><tr class='finding-row' data-risk='Medium' data-search='192.168.56.10 lab-web01.local 22 ssh medium t1021.004 ssh-2.0-openssh_8.9p1 ubuntu-3ubuntu0.6 ssh exposed; enforce key-based auth, disable root login, and apply rate limits.'><td class='mono'>22/tcp<div class='sub-meta'>1.1 ms</div></td><td>ssh</td><td><span class='badge badge-medium'>Medium</span></td><td class='mono muted'>T1021.004</td><td><code>SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6</code></td><td>SSH exposed; enforce key-based auth, disable root login, and apply rate limits.</td></tr><tr class='finding-row' data-risk='Medium' data-search='192.168.56.10 lab-web01.local 80 http medium t1190 http/1.1 200 ok | server: nginx/1.24.0 unencrypted http; redirect to https and verify security headers (hsts, csp).'><td class='mono'>80/tcp<div class='sub-meta'>0.8 ms</div></td><td>http</td><td><span class='badge badge-medium'>Medium</span></td><td class='mono muted'>T1190</td><td><code>HTTP/1.1 200 OK | Server: nginx/1.24.0</code><div class='sub-meta warn-meta'>Missing HTTP Headers: <code>strict-transport-security, content-security-policy, x-frame-options</code></div></td><td>Unencrypted HTTP; redirect to HTTPS and verify security headers (HSTS, CSP).</td></tr><tr class='finding-row' data-risk='Info' data-search='192.168.56.10 lab-web01.local 443 https info t1190  https service; enforce tls 1.2+/1.3, modern ciphers, and monitor cert expiry.'><td class='mono'>443/tcp<div class='sub-meta'>1.3 ms</div></td><td>https</td><td><span class='badge badge-info'>Info</span></td><td class='mono muted'>T1190</td><td><span class='muted'>—</span><div class='sub-meta'>TLS: <strong>TLSv1.3</strong> &middot; Cipher: <code>TLS_AES_256_GCM_SHA384</code></div></td><td>HTTPS service; enforce TLS 1.2+/1.3, modern ciphers, and monitor cert expiry.</td></tr><tr class='finding-row' data-risk='Medium' data-search='192.168.56.10 lab-web01.local 8080 http-proxy medium t1190 http/1.1 200 ok | server: werkzeug/3.0.1 python/3.12 alternate http/proxy port; confirm no admin consoles or open proxies are exposed.'><td class='mono'>8080/tcp<div class='sub-meta'>1.9 ms</div></td><td>http-proxy</td><td><span class='badge badge-medium'>Medium</span></td><td class='mono muted'>T1190</td><td><code>HTTP/1.1 200 OK | Server: Werkzeug/3.0.1 Python/3.12</code><div class='sub-meta warn-meta'>Missing HTTP Headers: <code>strict-transport-security, content-security-policy, x-frame-options, x-content-type-options</code></div></td><td>Alternate HTTP/proxy port; confirm no admin consoles or open proxies are exposed.</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+            
+            <section class="host-card">
+              <div class="host-header">
+                <div class="host-title-group">
+                  <h2>192.168.56.20</h2>
+                  <span class='hostname-pill'>lab-db01.local</span>
+                  <span class="muted">4 open TCP port(s)</span>
+                </div>
+                <div class="score-pill badge-critical">
+                  Exposure: Critical (80/100)
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Port / RTT</th>
+                      <th>Service</th>
+                      <th>Risk</th>
+                      <th>MITRE</th>
+                      <th>Banner / TLS / Headers</th>
+                      <th>Defensive Guidance</th>
+                    </tr>
+                  </thead>
+                  <tbody><tr class='finding-row' data-risk='High' data-search='192.168.56.20 lab-db01.local 21 ftp high t1040 / t1078 220 (vsftpd 3.0.5) ftp transmits credentials in cleartext; migrate to sftp or ftps.'><td class='mono'>21/tcp<div class='sub-meta'>1.6 ms</div></td><td>ftp</td><td><span class='badge badge-high'>High</span></td><td class='mono muted'>T1040 / T1078</td><td><code>220 (vsFTPd 3.0.5)</code></td><td>FTP transmits credentials in cleartext; migrate to SFTP or FTPS.</td></tr><tr class='finding-row' data-risk='Critical' data-search='192.168.56.20 lab-db01.local 445 microsoft-ds critical t1021.002  smb exposed; primary vector for lateral movement and ransomware—block at perimeter.'><td class='mono'>445/tcp<div class='sub-meta'>1.4 ms</div></td><td>microsoft-ds</td><td><span class='badge badge-critical'>Critical</span></td><td class='mono muted'>T1021.002</td><td><span class='muted'>—</span></td><td>SMB exposed; primary vector for lateral movement and ransomware—block at perimeter.</td></tr><tr class='finding-row' data-risk='High' data-search='192.168.56.20 lab-db01.local 3306 mysql high t1190 8.0.36-0ubuntu0.22.04.1 mysql exposed; bind to 127.0.0.1 or private subnet and disable remote root login.'><td class='mono'>3306/tcp<div class='sub-meta'>1.7 ms</div></td><td>mysql</td><td><span class='badge badge-high'>High</span></td><td class='mono muted'>T1190</td><td><code>8.0.36-0ubuntu0.22.04.1</code></td><td>MySQL exposed; bind to 127.0.0.1 or private subnet and disable remote root login.</td></tr><tr class='finding-row' data-risk='Critical' data-search='192.168.56.20 lab-db01.local 6379 redis critical t1190 +pong redis exposed; often lacks auth by default—bind to localhost and enable acls.'><td class='mono'>6379/tcp<div class='sub-meta'>0.7 ms</div></td><td>redis</td><td><span class='badge badge-critical'>Critical</span></td><td class='mono muted'>T1190</td><td><code>+PONG</code></td><td>Redis exposed; often lacks auth by default—bind to localhost and enable ACLs.</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+            
+
+    <footer>
+      Generated by Network Security Scanner v2.1.0 (Python 3 asyncio) &middot; Strictly for authorized lab environments.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let activeRisk = "ALL";
+      const buttons = document.querySelectorAll("#riskFilters .filter-btn");
+      const searchBox = document.getElementById("searchInput");
+      const rows = document.querySelectorAll(".finding-row");
+
+      function applyFilters() {
+        const q = (searchBox.value || "").trim().toLowerCase();
+        rows.forEach((row) => {
+          const matchesRisk = activeRisk === "ALL" || row.dataset.risk === activeRisk;
+          const matchesQuery = !q || (row.dataset.search || "").includes(q);
+          row.style.display = (matchesRisk && matchesQuery) ? "" : "none";
+        });
+      }
+
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          buttons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeRisk = btn.dataset.filter;
+          applyFilters();
+        });
+      });
+      searchBox.addEventListener("input", applyFilters);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# Authorized Home Lab Targets
+127.0.0.1
+192.168.56.10-12 # Web & App Tier
+192.168.56.20 # Legacy DB/SMB Lab VM

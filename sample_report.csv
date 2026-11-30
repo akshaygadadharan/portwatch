@@ -1,0 +1,9 @@
+host,hostname,exposure_score,exposure_rating,port,protocol,state,latency_ms,service,risk,mitre,banner,missing_http_headers,security_note
+192.168.56.10,lab-web01.local,25,High,22,tcp,open,1.1,ssh,Medium,T1021.004,SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6,,"SSH exposed; enforce key-based auth, disable root login, and apply rate limits."
+192.168.56.10,lab-web01.local,25,High,80,tcp,open,0.8,http,Medium,T1190,HTTP/1.1 200 OK | Server: nginx/1.24.0,strict-transport-security; content-security-policy; x-frame-options,"Unencrypted HTTP; redirect to HTTPS and verify security headers (HSTS, CSP)."
+192.168.56.10,lab-web01.local,25,High,443,tcp,open,1.3,https,Info,T1190,,,"HTTPS service; enforce TLS 1.2+/1.3, modern ciphers, and monitor cert expiry."
+192.168.56.10,lab-web01.local,25,High,8080,tcp,open,1.9,http-proxy,Medium,T1190,HTTP/1.1 200 OK | Server: Werkzeug/3.0.1 Python/3.12,strict-transport-security; content-security-policy; x-frame-options; x-content-type-options,Alternate HTTP/proxy port; confirm no admin consoles or open proxies are exposed.
+192.168.56.20,lab-db01.local,80,Critical,21,tcp,open,1.6,ftp,High,T1040 / T1078,220 (vsFTPd 3.0.5),,FTP transmits credentials in cleartext; migrate to SFTP or FTPS.
+192.168.56.20,lab-db01.local,80,Critical,445,tcp,open,1.4,microsoft-ds,Critical,T1021.002,,,SMB exposed; primary vector for lateral movement and ransomware—block at perimeter.
+192.168.56.20,lab-db01.local,80,Critical,3306,tcp,open,1.7,mysql,High,T1190,8.0.36-0ubuntu0.22.04.1,,MySQL exposed; bind to 127.0.0.1 or private subnet and disable remote root login.
+192.168.56.20,lab-db01.local,80,Critical,6379,tcp,open,0.7,redis,Critical,T1190,+PONG,,Redis exposed; often lacks auth by default—bind to localhost and enable ACLs.
