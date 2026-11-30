@@ -1,0 +1,132 @@
+[
+  {
+    "scan_id": 2,
+    "scanner_version": "5.1.0",
+    "engine": "node",
+    "target_input": "127.0.0.1",
+    "port_input": "8787",
+    "timestamp_utc": "2026-11-30T09:41:09.160Z",
+    "duration_seconds": 0.2,
+    "cancelled": false,
+    "summary": {
+      "targets_expanded": 1,
+      "hosts_scanned": 1,
+      "ports_per_host": 1,
+      "total_open_ports": 1,
+      "severity_counts": {
+        "Critical": 0,
+        "High": 0,
+        "Medium": 0,
+        "Low": 1,
+        "Info": 0
+      }
+    },
+    "hosts": [
+      {
+        "ip": "127.0.0.1",
+        "hostname": "localhost",
+        "open_port_count": 1,
+        "exposure_score": 3,
+        "exposure_rating": "Low",
+        "open_ports": [
+          {
+            "port": 8787,
+            "protocol": "tcp",
+            "state": "open",
+            "latency_ms": 3.14,
+            "service": "http-custom",
+            "risk": "Low",
+            "mitre": "T1046",
+            "cwe": "CWE-284",
+            "banner": "HTTP/1.1 200 OK | Content-Type: text/html; charset=utf-8 | Cache-Control: no-store | X-Content-Type-Options: nosniff | X-Frame-Options: DENY | Referrer-Policy: no-referrer",
+            "http_audit": {
+              "status_code": 200,
+              "server": "",
+              "x_powered_by": "",
+              "redirect_to": "",
+              "cors_wildcard": false,
+              "cookie_count": 0,
+              "cookie_issues": [],
+              "present_security_headers": [
+                "content-security-policy",
+                "x-frame-options",
+                "x-content-type-options",
+                "referrer-policy",
+                "permissions-policy"
+              ],
+              "missing_security_headers": [
+                "strict-transport-security"
+              ]
+            },
+            "security_note": "TCP port 8787 is open; verify service ownership and restrict exposure if unintended."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "scan_id": 1,
+    "scanner_version": "5.1.0",
+    "engine": "node",
+    "target_input": "127.0.0.1",
+    "port_input": "8787",
+    "timestamp_utc": "2026-11-30T09:36:56.319Z",
+    "duration_seconds": 0.17,
+    "cancelled": false,
+    "summary": {
+      "targets_expanded": 1,
+      "hosts_scanned": 1,
+      "ports_per_host": 1,
+      "total_open_ports": 1,
+      "severity_counts": {
+        "Critical": 0,
+        "High": 0,
+        "Medium": 0,
+        "Low": 1,
+        "Info": 0
+      }
+    },
+    "hosts": [
+      {
+        "ip": "127.0.0.1",
+        "hostname": "localhost",
+        "open_port_count": 1,
+        "exposure_score": 3,
+        "exposure_rating": "Low",
+        "open_ports": [
+          {
+            "port": 8787,
+            "protocol": "tcp",
+            "state": "open",
+            "latency_ms": 2.41,
+            "service": "http-custom",
+            "risk": "Low",
+            "mitre": "T1046",
+            "cwe": "CWE-284",
+            "banner": "HTTP/1.1 404 Not Found | Content-Type: application/json; charset=utf-8 | Cache-Control: no-store | X-Content-Type-Options: nosniff | X-Frame-Options: DENY | Referrer-Policy: no-referrer",
+            "http_audit": {
+              "status_code": 404,
+              "server": "",
+              "x_powered_by": "",
+              "redirect_to": "",
+              "cors_wildcard": false,
+              "cookie_count": 0,
+              "cookie_issues": [],
+              "present_security_headers": [
+                "x-frame-options",
+                "x-content-type-options",
+                "referrer-policy",
+                "permissions-policy"
+              ],
+              "missing_security_headers": [
+                "strict-transport-security",
+                "content-security-policy"
+              ]
+            },
+            "security_note": "TCP port 8787 is open; verify service ownership and restrict exposure if unintended."
+          }
+        ]
+      }
+    ]
+  }
+]

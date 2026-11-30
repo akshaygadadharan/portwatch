@@ -1,0 +1,3147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>portwatch — local tcp recon &amp; attack-surface workbench</title>
+  <style>
+    :root {
+      --bg: #11110f;
+      --surface: #181815;
+      --surface-2: #22221e;
+      --surface-hover: #2a2a24;
+      --border: #2f2f29;
+      --border-strong: #44443b;
+      --text: #f3f1eb;
+      --text-2: #c8c4b8;
+      --muted: #9c988b;
+      --accent: #e5a024;
+      --accent-soft: rgba(229, 160, 36, 0.14);
+      --accent-ink: #14120c;
+      --green: #4ade80;
+      --green-soft: rgba(74, 222, 128, 0.12);
+      --crit: #f87171;
+      --crit-soft: rgba(248, 113, 113, 0.14);
+      --high: #fb923c;
+      --high-soft: rgba(251, 146, 60, 0.14);
+      --med: #facc15;
+      --med-soft: rgba(250, 204, 21, 0.12);
+      --low: #38bdf8;
+      --low-soft: rgba(56, 189, 248, 0.12);
+      --info: #4ade80;
+      --code-bg: #0e0e0c;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f5f2eb;
+      --surface: #ffffff;
+      --surface-2: #ede9df;
+      --surface-hover: #e5e0d4;
+      --border: #dcd6c8;
+      --border-strong: #beb7a7;
+      --text: #191815;
+      --text-2: #44423b;
+      --muted: #57534a;
+      --accent: #9e5f04;
+      --accent-soft: rgba(158, 95, 4, 0.11);
+      --accent-ink: #ffffff;
+      --green: #15803d;
+      --green-soft: rgba(21, 128, 61, 0.1);
+      --crit: #c81e1e;
+      --crit-soft: rgba(200, 30, 30, 0.1);
+      --high: #b43809;
+      --high-soft: rgba(180, 56, 9, 0.1);
+      --med: #854d0e;
+      --med-soft: rgba(133, 77, 14, 0.11);
+      --low: #0369a1;
+      --low-soft: rgba(3, 105, 161, 0.1);
+      --info: #15803d;
+      --code-bg: #f1ede3;
+      --shadow: 0 10px 28px rgba(25, 24, 21, 0.12);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, tr:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-meta { display: flex; flex-direction: column; line-height: 1.15; }
+    .brand-title-row { display: flex; align-items: center; gap: 6px; }
+    .brand-name { font-family: var(--font-mono); font-weight: 700; font-size: 14px; letter-spacing: -0.02em; margin: 0; line-height: 1.15; }
+    .ver-pill {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+      padding: 1px 5px; border-radius: 4px;
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .env-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 99px;
+      border: 1px solid var(--border-strong); color: var(--muted);
+      background: var(--bg);
+    }
+    .env-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    .env-tag.live { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+    .env-tag.live .env-dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    .cmd-bar {
+      display: flex; align-items: center; gap: 8px;
+      flex: 1; max-width: 720px; min-width: 260px;
+    }
+    .input-wrap {
+      display: flex; align-items: center;
+      background: var(--bg); border: 1px solid var(--border-strong);
+      border-radius: 6px; overflow: hidden; flex: 1;
+      transition: border-color 0.15s;
+    }
+    .input-wrap:focus-within { border-color: var(--accent); }
+    .input-prefix {
+      font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+      padding: 0 7px 0 10px; user-select: none; white-space: nowrap; flex-shrink: 0;
+    }
+    .input-wrap input {
+      border: 0; background: transparent; color: var(--text);
+      font-family: var(--font-mono); font-size: 12.5px;
+      padding: 7px 8px 7px 0; outline: none; width: 100%; min-width: 0;
+    }
+    .port-wrap { max-width: 165px; }
+    @media (max-width: 720px) {
+      .topbar { padding: 10px 12px; gap: 8px; }
+      .cmd-bar { flex: 1 0 100%; max-width: 100%; min-width: 0; flex-wrap: wrap; }
+      .input-wrap { min-width: 0; flex: 1 1 170px; }
+      .port-wrap { flex: 1 1 100px; max-width: none; }
+      .cli-pill code { max-width: 210px; }
+    }
+
+    .btn {
+      font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2); color: var(--text);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap; transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { padding: 4px 8px; font-size: 11.5px; font-family: var(--font-mono); }
+    .btn-run { background: var(--accent); color: var(--accent-ink); border-color: transparent; padding: 7px 13px; }
+    .btn-run:hover:not(:disabled) { filter: brightness(1.07); background: var(--accent); border-color: transparent; }
+    .btn-stop { background: var(--crit-soft); color: var(--crit); border-color: var(--crit); display: none; }
+    .kbd {
+      font-family: var(--font-mono); font-size: 10px; opacity: 0.85;
+      padding: 1px 4px; border-radius: 3px; border: 1px solid currentColor;
+    }
+    .top-utils { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    /* Control Strip */
+    .control-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 6px 16px;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; font-size: 12px;
+    }
+    .presets, .flags { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .sub-label { color: var(--muted); font-size: 11.5px; }
+    .preset-btn {
+      font-family: var(--font-mono); font-size: 11px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text-2); padding: 2px 8px; border-radius: 4px; cursor: pointer;
+      transition: border-color 0.12s, color 0.12s;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: var(--text); }
+    .flag-chk { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); cursor: pointer; user-select: none; font-size: 12px; }
+    .flag-chk input { accent-color: var(--accent); margin: 0; cursor: pointer; }
+
+    .cli-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 5px; padding: 3px 8px;
+      font-family: var(--font-mono); font-size: 11px; color: var(--text-2);
+      max-width: 100%; overflow: hidden;
+    }
+    .cli-pill code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+    .cli-copy {
+      background: transparent; border: 0; color: var(--accent);
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      cursor: pointer; padding: 0 2px;
+    }
+    .cli-copy:hover { text-decoration: underline; }
+
+    /* Executive Telemetry Strip */
+    .kpi-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 6px 16px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .sev-pills { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .sev-chip {
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text-2); border-radius: 99px;
+      padding: 2px 9px; font-family: var(--font-mono); font-size: 11px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .sev-chip:hover { border-color: var(--border-strong); color: var(--text); }
+    .sev-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 700; }
+    .sev-chip .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .kpi-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--muted); }
+    .kpi-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 2px 8px; border-radius: 5px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text-2);
+      cursor: pointer;
+    }
+    .kpi-pill:hover { border-color: var(--accent); color: var(--text); }
+    .kpi-pill strong { color: var(--text); }
+    .kpi-pill.warn { border-color: var(--high); background: var(--high-soft); color: var(--high); }
+    .kpi-pill.warn strong { color: var(--high); }
+
+    .progress-track { height: 2px; background: var(--surface-2); width: 100%; overflow: hidden; display: none; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.12s ease; }
+
+    .error-bar {
+      display: none; padding: 8px 16px;
+      background: var(--crit-soft); border-bottom: 1px solid var(--crit);
+      color: var(--crit); font-family: var(--font-mono); font-size: 12px;
+    }
+
+    /* Main Split Workbench */
+    .workbench {
+      display: grid;
+      grid-template-columns: minmax(0, 1.52fr) minmax(380px, 1fr);
+      flex: 1; min-height: 0;
+    }
+    @media (max-width: 1024px) {
+      body { height: auto; min-height: 100%; }
+      .workbench { grid-template-columns: 1fr; }
+      .left-pane { min-height: 460px; }
+      .right-pane { border-left: 0 !important; border-top: 1px solid var(--border); min-height: 480px; }
+    }
+
+    .left-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+    .pane-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 8px 16px;
+      background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .toolbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+    .view-switch {
+      display: inline-flex; background: var(--bg); border: 1px solid var(--border-strong);
+      border-radius: 6px; padding: 2px; gap: 2px;
+    }
+    .view-btn {
+      font-family: var(--font-mono); font-size: 11.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 4px; border: 0;
+      background: transparent; color: var(--muted); cursor: pointer;
+    }
+    .view-btn:hover { color: var(--text); }
+    .view-btn.active { background: var(--accent); color: var(--accent-ink); }
+
+    .host-tabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .tab-btn {
+      font-family: var(--font-mono); font-size: 11.5px;
+      padding: 4px 8px; border-radius: 5px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--muted); cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--surface-2); }
+    .tab-btn.active { color: var(--text); background: var(--bg); border-color: var(--border-strong); font-weight: 600; }
+
+    .toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sev-select, .search-box {
+      background: var(--bg); border: 1px solid var(--border-strong);
+      color: var(--text); border-radius: 5px; padding: 5px 8px;
+      font-size: 12px; font-family: var(--font-mono); outline: none;
+    }
+    .search-box { width: 170px; }
+    .search-box:focus, .sev-select:focus { border-color: var(--accent); }
+
+    .left-view { flex: 1; min-height: 0; display: none; flex-direction: column; overflow: hidden; }
+    .left-view.active { display: flex; }
+
+    .table-scroll { flex: 1; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th {
+      position: sticky; top: 0; background: var(--surface);
+      border-bottom: 1px solid var(--border); padding: 8px 12px;
+      text-align: left; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); z-index: 2;
+      user-select: none; white-space: nowrap;
+    }
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { color: var(--text); }
+    th[aria-sort="ascending"]::after { content: " ↑"; color: var(--accent); }
+    th[aria-sort="descending"]::after { content: " ↓"; color: var(--accent); }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: var(--surface-hover); }
+    tbody tr.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+    .mono { font-family: var(--font-mono); font-size: 12.5px; }
+    .muted { color: var(--muted); }
+    .host-sub { font-size: 11px; color: var(--muted); display: block; }
+    .note-dot {
+      display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent); margin-left: 6px; vertical-align: middle;
+    }
+
+    .sev-dot {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--font-mono); font-size: 11.5px; font-weight: 600;
+    }
+    .sev-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .sev-critical { color: var(--crit); }
+    .sev-high { color: var(--high); }
+    .sev-medium { color: var(--med); }
+    .sev-low { color: var(--low); }
+    .sev-info { color: var(--info); }
+
+    .rtt-cell { display: flex; flex-direction: column; gap: 3px; min-width: 68px; }
+    .rtt-bar-bg { width: 58px; height: 3px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+    .rtt-bar-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+
+    .intel-cell { display: flex; flex-direction: column; gap: 3px; max-width: 310px; }
+    .intel-badges { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .mini-tag {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+      padding: 1px 5px; border-radius: 3px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+    }
+    .mini-tag.warn { color: var(--high); border-color: var(--high); background: var(--high-soft); }
+    .mini-tag.good { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+    .mini-tag.crit { color: var(--crit); border-color: var(--crit); background: var(--crit-soft); }
+    .banner-trunc {
+      max-width: 290px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2);
+    }
+
+    .empty-state { padding: 44px 24px; text-align: center; color: var(--muted); }
+    .empty-state p { margin: 0 0 12px; }
+
+    /* Topology SVG Canvas */
+    .topo-wrap {
+      position: relative; flex: 1; min-height: 360px;
+      background:
+        radial-gradient(circle at 20% 20%, var(--accent-soft), transparent 45%),
+        linear-gradient(to right, var(--border) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
+      background-position: 0 0, 0 0, 0 0;
+      overflow: hidden;
+    }
+    .topo-svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+    .topo-svg:active { cursor: grabbing; }
+    .topo-hud {
+      position: absolute; top: 12px; right: 12px;
+      display: flex; gap: 5px; align-items: center;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 6px; padding: 4px; box-shadow: var(--shadow); z-index: 4;
+    }
+    .topo-legend {
+      position: absolute; bottom: 12px; left: 12px;
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 10px; font-family: var(--font-mono); font-size: 11px; color: var(--text-2);
+      z-index: 4;
+    }
+    .topo-tooltip {
+      position: absolute; pointer-events: none; z-index: 6;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 6px; padding: 7px 10px; box-shadow: var(--shadow);
+      font-family: var(--font-mono); font-size: 11.5px; max-width: 270px;
+      display: none;
+    }
+    @keyframes pulseDash { to { stroke-dashoffset: -24; } }
+    .attack-arc { stroke-dasharray: 6 4; animation: pulseDash 1.4s linear infinite; }
+    .topo-dim { opacity: 0.2; transition: opacity 0.18s ease; }
+    .topo-focus-bar {
+      position: absolute; top: 12px; left: 12px; z-index: 5;
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--accent);
+      border-radius: 6px; padding: 5px 10px; box-shadow: var(--shadow);
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--text);
+    }
+    .topo-host:focus-visible rect, .topo-port:focus-visible rect {
+      stroke: var(--accent);
+      stroke-width: 2.5;
+    }
+
+    /* Posture Analytics & Matrix & Attack Chains View */
+    .matrix-scroll { flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+    .posture-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .posture-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .donut-wrap { display: flex; align-items: center; gap: 14px; }
+    .donut-legend { display: grid; gap: 4px; font-family: var(--font-mono); font-size: 11px; flex: 1; }
+    .donut-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .host-rank-list { display: grid; gap: 7px; }
+    .host-rank-btn {
+      width: 100%; text-align: left; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 8px; cursor: pointer; color: var(--text);
+      font-family: var(--font-mono); font-size: 11px; display: grid; gap: 4px;
+    }
+    .host-rank-btn:hover { border-color: var(--accent); }
+    .host-rank-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .mitre-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mitre-pill {
+      font-family: var(--font-mono); font-size: 11px; padding: 3px 8px; border-radius: 5px;
+      background: var(--bg); border: 1px solid var(--border-strong); color: var(--text-2);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .mitre-pill:hover { border-color: var(--accent); color: var(--text); }
+    .card-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .panel-title { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .matrix-table-wrap { overflow-x: auto; }
+    .matrix-tbl { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11.5px; }
+    .matrix-tbl th, .matrix-tbl td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; white-space: nowrap; }
+    .matrix-tbl th:first-child, .matrix-tbl td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+    .m-cell { cursor: pointer; font-weight: 600; transition: filter 0.1s; }
+    .m-cell:hover { filter: brightness(1.18); }
+    .m-crit { background: var(--crit-soft); color: var(--crit); }
+    .m-high { background: var(--high-soft); color: var(--high); }
+    .m-med { background: var(--med-soft); color: var(--med); }
+    .m-low { background: var(--low-soft); color: var(--low); }
+    .m-info { background: var(--green-soft); color: var(--green); }
+
+    .chain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+    .chain-card {
+      background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+      border-radius: 6px; padding: 11px 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .chain-card.Critical { border-left-color: var(--crit); }
+    .chain-card.High { border-left-color: var(--high); }
+    .chain-card.Medium { border-left-color: var(--med); }
+    .chain-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .chain-title { font-weight: 700; font-size: 13px; }
+    .chain-nodes { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); }
+    .chain-desc { font-size: 12px; color: var(--text-2); }
+
+    /* Right Pane */
+    .right-pane {
+      border-left: 1px solid var(--border);
+      background: var(--surface);
+      display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    }
+    .right-tabs {
+      display: flex; border-bottom: 1px solid var(--border);
+      padding: 0 12px; gap: 12px; overflow-x: auto;
+    }
+    .rtab {
+      background: transparent; border: 0; border-bottom: 2px solid transparent;
+      color: var(--muted); font-family: var(--font-mono); font-size: 11.5px;
+      font-weight: 600; padding: 10px 2px; cursor: pointer; white-space: nowrap;
+    }
+    .rtab:hover { color: var(--text); }
+    .rtab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .pane-panel { padding: 14px 16px; overflow-y: auto; flex: 1; display: none; }
+    .pane-panel.active { display: block; }
+
+    .insp-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 10px; padding-bottom: 11px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+    }
+    .insp-title { font-family: var(--font-mono); font-size: 16.5px; font-weight: 700; margin: 0; }
+    .insp-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tag-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+    .chip {
+      font-family: var(--font-mono); font-size: 10.5px; padding: 2px 6px; border-radius: 4px;
+      background: var(--bg); border: 1px solid var(--border-strong); color: var(--text-2);
+    }
+
+    .meter-wrap { margin-bottom: 12px; }
+    .meter-top { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+    .meter-track { height: 7px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+    .meter-fill { height: 100%; border-radius: 4px; transition: width 0.25s ease; }
+    .score-contrib { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .contrib-pill {
+      font-family: var(--font-mono); font-size: 10.5px; padding: 1px 6px; border-radius: 4px;
+      background: var(--bg); border: 1px solid var(--border); color: var(--text-2);
+    }
+
+    .kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .kv-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+    .kv-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kv-val { font-family: var(--font-mono); font-size: 12px; margin-top: 2px; font-weight: 600; word-break: break-word; }
+
+    .section-h {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); font-weight: 700; margin: 14px 0 7px;
+    }
+    .section-h .chip { text-transform: none; letter-spacing: 0; font-weight: 600; }
+    .grade-badge {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 800;
+      padding: 1px 7px; border-radius: 4px;
+    }
+    .grade-A { background: var(--green-soft); color: var(--green); border: 1px solid var(--green); }
+    .grade-B { background: var(--low-soft); color: var(--low); border: 1px solid var(--low); }
+    .grade-C { background: var(--med-soft); color: var(--med); border: 1px solid var(--med); }
+    .grade-D, .grade-F { background: var(--crit-soft); color: var(--crit); border: 1px solid var(--crit); }
+
+    .code-block {
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 9px 11px; font-family: var(--font-mono); font-size: 11.5px;
+      color: var(--text); overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+    }
+    .cmd-copy-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px 10px; font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .copy-btn {
+      font-family: var(--font-mono); font-size: 11px; background: var(--surface-2);
+      border: 1px solid var(--border-strong); color: var(--text-2);
+      padding: 3px 8px; border-radius: 4px; cursor: pointer; flex-shrink: 0;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    .hdr-list, .hist-list, .diff-list, .sim-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .hdr-item {
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: var(--font-mono); font-size: 11.5px; padding: 5px 9px;
+      border-radius: 5px; background: var(--bg); border: 1px solid var(--border);
+    }
+    .hdr-ok { color: var(--green); }
+    .hdr-miss { color: var(--crit); }
+
+    .note-box {
+      background: var(--bg); border-left: 3px solid var(--accent);
+      padding: 9px 12px; border-radius: 0 6px 6px 0; font-size: 12.5px; color: var(--text-2);
+    }
+
+    .scratchpad {
+      width: 100%; min-height: 70px; resize: vertical;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border-strong); border-radius: 6px;
+      padding: 8px 10px; font-family: var(--font-sans); font-size: 12.5px;
+      outline: none;
+    }
+    .scratchpad:focus { border-color: var(--accent); }
+
+    /* Hardening Simulator */
+    .sim-banner {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 11px 12px; margin-bottom: 12px;
+    }
+    .sim-scores { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); margin-bottom: 8px; }
+    .sim-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 7px 10px; font-size: 12px; cursor: pointer;
+    }
+    .sim-item:hover { border-color: var(--accent); }
+    .sim-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
+    .sim-item input { accent-color: var(--accent); }
+    .playbook-tabs { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+
+    /* History & Drift */
+    .hist-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 10px 11px; transition: border-color 0.12s;
+    }
+    .hist-item:hover { border-color: var(--accent); }
+    .hist-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; font-weight: 600; }
+    .hist-meta { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: var(--font-mono); }
+    .hist-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+
+    .diff-controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 12px; }
+    @media (max-width: 520px) { .diff-controls { grid-template-columns: 1fr; } }
+    .diff-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px 10px; font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .tag-new { color: var(--crit); font-weight: 700; }
+    .tag-closed { color: var(--green); font-weight: 700; }
+    .tag-chg { color: var(--med); font-weight: 700; }
+
+    .console-panel {
+      background: var(--code-bg); font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2);
+    }
+    .log-line { margin-bottom: 5px; white-space: pre-wrap; word-break: break-word; }
+    .log-ts { color: var(--muted); margin-right: 6px; }
+    .log-ok { color: var(--green); }
+    .log-warn { color: var(--med); }
+    .log-err { color: var(--crit); }
+
+    /* Modal Brief */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px;
+      width: min(900px, 100%); max-height: 88vh; display: flex; flex-direction: column;
+      box-shadow: var(--shadow);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 13px 18px; border-bottom: 1px solid var(--border);
+    }
+    .modal-body { padding: 18px; overflow-y: auto; font-size: 13px; }
+    .brief-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+
+    .footbar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 16px; font-family: var(--font-mono); font-size: 11px;
+      color: var(--muted); background: var(--surface); border-top: 1px solid var(--border);
+      flex-wrap: wrap; gap: 8px;
+    }
+
+    .toast {
+      position: fixed; bottom: 18px; right: 18px;
+      background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border-strong); border-radius: 6px;
+      padding: 8px 14px; font-family: var(--font-mono); font-size: 12px;
+      opacity: 0; pointer-events: none; transform: translateY(6px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 70; box-shadow: var(--shadow);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    body.drag-over::after {
+      content: "Drop portwatch JSON report to import & analyze";
+      position: fixed; inset: 12px; z-index: 80;
+      border: 2px dashed var(--accent); border-radius: 12px;
+      background: rgba(17, 17, 15, 0.86); color: var(--accent);
+      display: grid; place-items: center; font-family: var(--font-mono); font-size: 16px; font-weight: 700;
+      pointer-events: none;
+    }
+
+    @media print {
+      .topbar, .control-strip, .kpi-strip, .workbench, .footbar, .toast, .modal-head .top-utils { display: none !important; }
+      .modal-backdrop { position: static; background: none; display: block !important; padding: 0; }
+      .modal-card { border: 0; box-shadow: none; max-height: none; width: 100%; }
+      body, .modal-card { background: #fff !important; color: #111 !important; }
+    }
+  </style>
+</head>
+<body>
+  <script>
+    window.__PORTWATCH_TOKEN__ = "__SESSION_TOKEN__";
+    window.__PORTWATCH_ALLOW_EXTERNAL__ = false;
+    window.__PORTWATCH_ENGINE__ = "standalone";
+  </script>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="4"></circle>
+          <line x1="12" y1="2" x2="12" y2="5"></line>
+          <line x1="12" y1="19" x2="12" y2="22"></line>
+          <line x1="2" y1="12" x2="5" y2="12"></line>
+          <line x1="19" y1="12" x2="22" y2="12"></line>
+        </svg>
+      </div>
+      <div class="brand-meta">
+        <div class="brand-title-row">
+          <h1 class="brand-name">portwatch</h1>
+          <span class="ver-pill">v5.1</span>
+        </div>
+        <span class="brand-sub">attack-surface &amp; tcp recon workbench</span>
+      </div>
+      <span id="envTag" class="env-tag"><span class="env-dot"></span><span id="envLabel">checking...</span></span>
+    </div>
+
+    <div class="cmd-bar">
+      <div class="input-wrap">
+        <span class="input-prefix">target</span>
+        <input type="text" id="targetInput" aria-label="Target IP, range, or CIDR" value="192.168.56.10, 192.168.56.20" placeholder="127.0.0.1, 192.168.56.10-15, 10.0.0.0/29" />
+      </div>
+      <div class="input-wrap port-wrap">
+        <span class="input-prefix">-p</span>
+        <input type="text" id="portInput" aria-label="Port profile or port list" value="common" placeholder="common | web | db | 22,80,443" />
+      </div>
+      <button id="scanBtn" class="btn btn-run">Run <span class="kbd">⌘↵</span></button>
+      <button id="cancelBtn" class="btn btn-stop">Stop</button>
+    </div>
+
+    <div class="top-utils">
+      <input type="file" id="importFileInput" accept=".json,application/json" aria-label="Import JSON report file" style="display:none" />
+      <button id="importBtn" class="btn" title="Import portwatch JSON report (or drag &amp; drop)">Import</button>
+      <button id="exportJsonBtn" class="btn" disabled>JSON</button>
+      <button id="exportCsvBtn" class="btn" disabled>CSV</button>
+      <button id="briefBtn" class="btn" disabled title="Open printable executive report &amp; Markdown brief">Brief</button>
+      <button id="themeBtn" class="btn" aria-label="Toggle color theme">Light</button>
+    </div>
+  </header>
+
+  <div class="control-strip">
+    <div class="presets">
+      <span class="sub-label">Lab profiles:</span>
+      <button class="preset-btn" data-t="127.0.0.1" data-p="common">localhost</button>
+      <button class="preset-btn" data-t="192.168.56.10, 192.168.56.20" data-p="common">vbox-lab</button>
+      <button class="preset-btn" data-t="192.168.56.10-12" data-p="web">web-tier</button>
+      <button class="preset-btn" data-t="10.0.0.10" data-p="db">db-host</button>
+      <button class="preset-btn" data-t="192.168.56.10-13" data-p="common">pivot-lab</button>
+    </div>
+
+    <div class="flags">
+      <label class="flag-chk"><input type="checkbox" id="optBanner" checked /> banners</label>
+      <label class="flag-chk"><input type="checkbox" id="optHttp" checked /> headers</label>
+      <label class="flag-chk"><input type="checkbox" id="optTls" checked /> tls</label>
+      <div class="cli-pill" title="Equivalent CLI command">
+        <code id="cliPreview">node server.mjs --scan "192.168.56.10, 192.168.56.20" -p common</code>
+        <button id="copyCliBtn" class="cli-copy">copy</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="sev-pills" id="sevPills" role="group" aria-label="Quick risk filter">
+      <button class="sev-chip active" data-sev="ALL">All open <strong id="stOpen">0</strong></button>
+      <button class="sev-chip" data-sev="Critical"><span class="dot" style="background:var(--crit)"></span>Crit <strong id="stCrit">0</strong></button>
+      <button class="sev-chip" data-sev="High"><span class="dot" style="background:var(--high)"></span>High <strong id="stHigh">0</strong></button>
+      <button class="sev-chip" data-sev="Medium"><span class="dot" style="background:var(--med)"></span>Med <strong id="stMed">0</strong></button>
+      <button class="sev-chip" data-sev="Low"><span class="dot" style="background:var(--low)"></span>Low <strong id="stLow">0</strong></button>
+      <button class="sev-chip" data-sev="Info"><span class="dot" style="background:var(--info)"></span>Info <strong id="stInfo">0</strong></button>
+    </div>
+    <div class="kpi-right">
+      <button id="peakHostBtn" class="kpi-pill" title="Jump to highest-exposure host">Peak exposure <strong id="stPeak">—</strong></button>
+      <button id="chainsBtn" class="kpi-pill" title="Inspect correlated attack paths">Chains <strong id="stChains">0</strong></button>
+      <span>Avg RTT <strong id="stAvgRtt" style="color:var(--text)">—</strong></span>
+      <span id="stProg">—</span>
+    </div>
+  </div>
+
+  <div id="progressTrack" class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+  <div id="errorBar" class="error-bar" role="alert"></div>
+
+  <main class="workbench">
+    <section class="left-pane">
+      <div class="pane-toolbar">
+        <div class="toolbar-left">
+          <div class="view-switch" role="tablist" aria-label="Workbench view">
+            <button class="view-btn active" role="tab" aria-selected="true" data-view="table">Table</button>
+            <button class="view-btn" role="tab" aria-selected="false" data-view="topology">Topology</button>
+            <button class="view-btn" role="tab" aria-selected="false" data-view="matrix">Posture &amp; Chains</button>
+          </div>
+          <div class="host-tabs" id="hostTabs" role="tablist" aria-label="Filter by host">
+            <button class="tab-btn active" role="tab" aria-selected="true" data-host="ALL">All hosts</button>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <select id="sevSelect" class="sev-select" aria-label="Filter by risk level">
+            <option value="ALL">All risks</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+            <option value="Info">Info</option>
+          </select>
+          <input type="text" id="searchBox" class="search-box" aria-label="Filter findings" placeholder="Filter... (/)" />
+        </div>
+      </div>
+
+      <!-- View 1: Table -->
+      <div id="view-table" class="left-view active">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="ip" aria-sort="none">Host</th>
+                <th class="sortable" data-sort="port" aria-sort="none">Port</th>
+                <th class="sortable" data-sort="service" aria-sort="none">Service</th>
+                <th class="sortable" data-sort="risk" aria-sort="ascending">Risk</th>
+                <th class="sortable" data-sort="latency" aria-sort="none">RTT</th>
+                <th>Banner &amp; Intelligence</th>
+              </tr>
+            </thead>
+            <tbody id="findingsBody">
+              <tr><td colspan="6" class="empty-state"><p>Enter a lab target or choose a profile above to run TCP recon.</p></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- View 2: Interactive Topology & Attack Graph -->
+      <div id="view-topology" class="left-view">
+        <div class="topo-wrap" id="topoWrap">
+          <div id="topoFocusBar" class="topo-focus-bar" style="display:none"></div>
+          <div class="topo-hud">
+            <span id="topoZoomPct" class="mono muted" style="font-size:11px;padding:0 5px">100%</span>
+            <button class="btn btn-sm" id="topoZoomIn" aria-label="Zoom in topology" title="Zoom in">+</button>
+            <button class="btn btn-sm" id="topoZoomOut" aria-label="Zoom out topology" title="Zoom out">−</button>
+            <button class="btn btn-sm" id="topoFit" aria-label="Reset topology zoom" title="Fit graph to canvas">Fit</button>
+          </div>
+          <svg id="topoSvg" class="topo-svg" viewBox="0 0 920 540" aria-label="Interactive network attack surface topology"></svg>
+          <div class="topo-legend">
+            <span><strong style="color:var(--crit)">●</strong> Critical</span>
+            <span><strong style="color:var(--high)">●</strong> High</span>
+            <span><strong style="color:var(--med)">●</strong> Medium</span>
+            <span><strong style="color:var(--info)">●</strong> Info</span>
+            <span style="color:var(--accent)">╌╌ Attack Chain</span>
+            <span class="muted">Click node to inspect · Drag to pan</span>
+          </div>
+          <div id="topoTooltip" class="topo-tooltip"></div>
+        </div>
+      </div>
+
+      <!-- View 3: Exposure Matrix & Attack Chains -->
+      <div id="view-matrix" class="left-view">
+        <div class="matrix-scroll" id="matrixScroll">
+          <div class="empty-state"><p>Run a scan to populate the Host × Port Exposure Matrix and Attack Chains.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right-pane">
+      <div class="right-tabs" role="tablist" aria-label="Analysis tabs">
+        <button class="rtab active" role="tab" aria-selected="true" data-rtab="inspector">Inspector</button>
+        <button class="rtab" role="tab" aria-selected="false" data-rtab="hardening">Hardening</button>
+        <button class="rtab" role="tab" aria-selected="false" data-rtab="drift">Drift</button>
+        <button class="rtab" role="tab" aria-selected="false" data-rtab="history">History</button>
+        <button class="rtab" role="tab" aria-selected="false" data-rtab="console">Log</button>
+      </div>
+
+      <div id="panel-inspector" class="pane-panel active">
+        <p class="muted">Select any open port row or topology satellite (or use ↑ / ↓) to inspect parsed software fingerprints, score attribution, TLS/HTTP scorecards, and analyst notes.</p>
+      </div>
+
+      <div id="panel-hardening" class="pane-panel">
+        <p class="muted">Select a host/port finding to run the "What-If" Exposure Simulator and generate firewall &amp; service hardening commands.</p>
+      </div>
+
+      <div id="panel-drift" class="pane-panel">
+        <div class="diff-controls">
+          <select id="baselineSelect" class="sev-select" aria-label="Baseline scan"></select>
+          <select id="compareSelect" class="sev-select" aria-label="Comparison scan"></select>
+          <button id="runDiffBtn" class="btn">Compare</button>
+        </div>
+        <div id="driftContent" class="muted">Pick two scans to detect newly exposed ports, closed services, risk changes, and exposure score drift.</div>
+      </div>
+
+      <div id="panel-history" class="pane-panel">
+        <div class="section-h" style="margin-top:0">
+          <span>Saved Scans</span>
+          <button id="clearHistoryBtn" class="copy-btn">clear</button>
+        </div>
+        <ul id="historyList" class="hist-list">
+          <li class="muted">No saved scans yet.</li>
+        </ul>
+      </div>
+
+      <div id="panel-console" class="pane-panel console-panel">
+        <div class="section-h" style="margin-top:0">
+          <span>Telemetry Log</span>
+          <button id="clearLogBtn" class="copy-btn">clear</button>
+        </div>
+        <div id="consoleLines"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footbar">
+    <span>portwatch v5.1 &middot; attack-surface &amp; tcp recon workbench</span>
+    <span>⌘/Ctrl+Enter run &middot; / search &middot; Esc clear &middot; ↑/↓ rows &middot; Drop JSON to import</span>
+    <span id="policyFoot">lab targets only (RFC1918 / loopback)</span>
+  </footer>
+
+  <!-- Executive Brief Modal -->
+  <div id="briefModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="briefModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <strong id="briefModalTitle" class="mono">Executive Recon Assessment Brief</strong>
+          <div id="briefMeta" class="muted mono" style="font-size:11px"></div>
+        </div>
+        <div class="top-utils">
+          <button id="copyMdBtn" class="btn btn-sm">Copy Markdown</button>
+          <button id="downloadMdBtn" class="btn btn-sm">Download .md</button>
+          <button id="printBriefBtn" class="btn btn-sm">Print / PDF</button>
+          <button id="closeBriefBtn" class="btn btn-sm">Close</button>
+        </div>
+      </div>
+      <div id="briefBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const SESSION_TOKEN = window.__PORTWATCH_TOKEN__ || "";
+      const ALLOW_EXTERNAL = Boolean(window.__PORTWATCH_ALLOW_EXTERNAL__);
+      const BOOT_ENGINE = window.__PORTWATCH_ENGINE__ || "standalone";
+
+      const NOTES_KEY = "portwatch_analyst_notes_v1";
+      const THEME_KEY = "portwatch_theme_v1";
+      const HIST_KEY = "portwatch_preview_history_v1";
+
+      let liveBackend = false;
+      let backendEngine = BOOT_ENGINE;
+      let latestReport = null;
+      let flatFindings = [];
+      let visibleFindings = [];
+      let detectedChains = [];
+      let selectedKey = null;
+      let activeHost = "ALL";
+      let activeView = "table";
+      let sortCol = "risk";
+      let sortDir = 1;
+      let activeScanId = null;
+      let activeAbort = null;
+      let demoHistory = [];
+      let simulatedFixed = new Set();
+      let highlightedChainId = null;
+      let lastFocusBeforeModal = null;
+      let activePlaybookPlatform = "ufw";
+      let toastTimer = null;
+      let noteDebounce = null;
+
+      // Topology viewport state
+      let topoPan = { x: 0, y: 0, zoom: 1, dragging: false, startX: 0, startY: 0 };
+
+      let analystNotes = {};
+      try { analystNotes = JSON.parse(localStorage.getItem(NOTES_KEY) || "{}"); } catch (_) {}
+
+      const envTag = document.getElementById("envTag");
+      const envLabel = document.getElementById("envLabel");
+      const policyFoot = document.getElementById("policyFoot");
+      const targetInput = document.getElementById("targetInput");
+      const portInput = document.getElementById("portInput");
+      const cliPreview = document.getElementById("cliPreview");
+      const scanBtn = document.getElementById("scanBtn");
+      const cancelBtn = document.getElementById("cancelBtn");
+      const importBtn = document.getElementById("importBtn");
+      const importFileInput = document.getElementById("importFileInput");
+      const exportJsonBtn = document.getElementById("exportJsonBtn");
+      const exportCsvBtn = document.getElementById("exportCsvBtn");
+      const briefBtn = document.getElementById("briefBtn");
+      const themeBtn = document.getElementById("themeBtn");
+      const errorBar = document.getElementById("errorBar");
+      const progressTrack = document.getElementById("progressTrack");
+      const progressFill = document.getElementById("progressFill");
+      const hostTabs = document.getElementById("hostTabs");
+      const sevSelect = document.getElementById("sevSelect");
+      const searchBox = document.getElementById("searchBox");
+      const findingsBody = document.getElementById("findingsBody");
+      const inspectorPanel = document.getElementById("panel-inspector");
+      const hardeningPanel = document.getElementById("panel-hardening");
+      const consoleLines = document.getElementById("consoleLines");
+      const historyList = document.getElementById("historyList");
+      const baselineSelect = document.getElementById("baselineSelect");
+      const compareSelect = document.getElementById("compareSelect");
+      const driftContent = document.getElementById("driftContent");
+      const topoSvg = document.getElementById("topoSvg");
+      const topoTooltip = document.getElementById("topoTooltip");
+      const matrixScroll = document.getElementById("matrixScroll");
+      const briefModal = document.getElementById("briefModal");
+      const briefBody = document.getElementById("briefBody");
+      const briefMeta = document.getElementById("briefMeta");
+      const toastEl = document.getElementById("toast");
+
+      const RISK_RANK = { Critical: 0, High: 1, Medium: 2, Low: 3, Info: 4 };
+      const RISK_WEIGHT = { Critical: 25, High: 15, Medium: 8, Low: 3, Info: 1 };
+      const RISK_COLOR = {
+        Critical: "var(--crit)", High: "var(--high)", Medium: "var(--med)", Low: "var(--low)", Info: "var(--info)"
+      };
+      const ALL_HTTP_HDRS = [
+        "strict-transport-security",
+        "content-security-policy",
+        "x-frame-options",
+        "x-content-type-options",
+        "referrer-policy",
+        "permissions-policy"
+      ];
+      const PORT_CWE = {
+        21: "CWE-319", 22: "CWE-287", 23: "CWE-319", 25: "CWE-200", 53: "CWE-284",
+        80: "CWE-319", 110: "CWE-319", 135: "CWE-284", 139: "CWE-200", 143: "CWE-319",
+        443: "CWE-295", 445: "CWE-284", 1433: "CWE-284", 1521: "CWE-284", 2375: "CWE-306", 2376: "CWE-295", 3000: "CWE-489",
+        3306: "CWE-284", 3389: "CWE-284", 5000: "CWE-489", 5432: "CWE-284", 5601: "CWE-284", 5900: "CWE-319",
+        5985: "CWE-319", 6379: "CWE-306", 8000: "CWE-489", 8080: "CWE-489", 8443: "CWE-295",
+        8888: "CWE-489", 9090: "CWE-200", 9200: "CWE-306", 11211: "CWE-306", 27017: "CWE-306"
+      };
+      const PORT_PROFILES_JS = {
+        common: [21,22,23,25,53,80,110,111,135,139,143,443,445,465,587,993,995,1433,1521,3306,3389,5432,5900,6379,8000,8080,8443,8888,9200,27017],
+        web: [80,443,3000,5000,8000,8008,8080,8081,8443,8888,9000],
+        db: [1433,1521,3306,5432,6379,9200,27017],
+        admin: [21,22,23,135,139,445,3389,5900,5985,5986],
+        top100: [21,22,23,25,26,37,53,79,80,81,88,106,110,111,113,119,135,139,143,144,179,199,389,427,443,444,445,465,513,514,515,543,544,548,554,587,631,646,873,990,993,995,1025,1026,1027,1028,1029,1110,1433,1521,1720,1723,1755,1900,2000,2001,2049,2121,2375,2376,2717,3000,3128,3306,3389,3986,4899,5000,5009,5051,5060,5101,5190,5357,5432,5601,5631,5666,5800,5900,5985,5986,6000,6001,6379,6646,7070,8000,8008,8009,8080,8081,8443,8888,9000,9090,9100,9200,11211,27017]
+      };
+
+      policyFoot.textContent = ALLOW_EXTERNAL ? "external targets enabled via CLI flag" : "lab targets only (RFC1918 / loopback)";
+
+      function applyTheme(theme) {
+        const t = theme === "light" ? "light" : "dark";
+        document.documentElement.dataset.theme = t;
+        themeBtn.textContent = t === "dark" ? "Light" : "Dark";
+        try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
+      }
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme) applyTheme(savedTheme);
+      } catch (_) {}
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1900);
+      }
+
+      async function copyText(text, successMsg = "Copied to clipboard") {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast(successMsg);
+            return;
+          }
+        } catch (_) {}
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          showToast(successMsg);
+        } catch (_) {
+          showToast("Copy unavailable in this context");
+        }
+      }
+
+      function esc(s) {
+        return String(s ?? "")
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function log(msg, cls = "") {
+        const line = document.createElement("div");
+        line.className = "log-line " + cls;
+        const ts = new Date().toTimeString().slice(0, 8);
+        line.innerHTML = `<span class="log-ts">${ts}</span>${esc(msg)}`;
+        consoleLines.appendChild(line);
+        const panel = document.getElementById("panel-console");
+        panel.scrollTop = panel.scrollHeight;
+      }
+
+      function updateCliPreview() {
+        const t = targetInput.value.trim() || "127.0.0.1";
+        const p = portInput.value.trim() || "common";
+        const flags = [];
+        if (!document.getElementById("optBanner").checked) flags.push("--no-banner");
+        if (!document.getElementById("optHttp").checked) flags.push("--no-http-audit");
+        if (!document.getElementById("optTls").checked) flags.push("--no-tls");
+
+        if (backendEngine === "python") {
+          const pyFlags = [];
+          if (document.getElementById("optBanner").checked) pyFlags.push("--banner");
+          if (document.getElementById("optHttp").checked) pyFlags.push("--http-audit");
+          if (document.getElementById("optTls").checked) pyFlags.push("--tls");
+          cliPreview.textContent = `python3 scanner.py "${t}" -p ${p}${pyFlags.length ? " " + pyFlags.join(" ") : ""}`;
+        } else {
+          cliPreview.textContent = `node server.mjs --scan "${t}" -p ${p}${flags.length ? " " + flags.join(" ") : ""}`;
+        }
+      }
+
+      function apiHeaders(extra = {}) {
+        return { "X-NetScan-Token": SESSION_TOKEN, ...extra };
+      }
+
+      /* ---------------- IP / CIDR / Port Parsing ---------------- */
+      function isValidIPv4(ip) {
+        const parts = String(ip).split(".");
+        if (parts.length !== 4) return false;
+        return parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) >= 0 && Number(p) <= 255 && String(Number(p)) === p);
+      }
+
+      function ipToInt(ip) {
+        const [a, b, c, d] = ip.split(".").map(Number);
+        return (((a << 24) >>> 0) | (b << 16) | (c << 8) | d) >>> 0;
+      }
+
+      function intToIp(n) {
+        return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join(".");
+      }
+
+      function isLabIPv4(ip) {
+        const [a, b] = ip.split(".").map(Number);
+        return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
+      }
+
+      function parsePortsClient(portStr = "common") {
+        const spec = String(portStr ?? "common").trim().toLowerCase();
+        if (!spec) throw new Error("No ports specified.");
+        if (PORT_PROFILES_JS[spec]) return new Set(PORT_PROFILES_JS[spec]);
+        const set = new Set();
+        for (const token of spec.split(/[,\s]+/).filter(Boolean)) {
+          if (PORT_PROFILES_JS[token]) {
+            PORT_PROFILES_JS[token].forEach((p) => set.add(p));
+            continue;
+          }
+          if (token.includes("-")) {
+            const parts = token.split("-");
+            if (parts.length !== 2 || !/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) {
+              throw new Error(`Invalid port range: '${token}' (must be 1-65535)`);
+            }
+            const s = Number(parts[0]), e = Number(parts[1]);
+            if (s < 1 || e > 65535 || s > e) {
+              throw new Error(`Invalid port range: '${token}' (must be 1-65535)`);
+            }
+            for (let p = s; p <= e; p++) set.add(p);
+          } else {
+            if (!/^\d+$/.test(token)) throw new Error(`Invalid port: '${token}' (must be 1-65535)`);
+            const p = Number(token);
+            if (p < 1 || p > 65535) throw new Error(`Invalid port: '${token}' (must be 1-65535)`);
+            set.add(p);
+          }
+        }
+        if (!set.size) throw new Error("No valid ports specified.");
+        return set;
+      }
+
+      function parseTargetsClient(targetStr, previewCap = 16) {
+        const tokens = targetStr.trim().split(/[,\s]+/).filter(Boolean);
+        if (!tokens.length) throw new Error("Enter at least one IP, IP range, or CIDR subnet.");
+        const resolved = [];
+        let truncatedCount = 0;
+
+        for (const tok of tokens) {
+          if (tok.toLowerCase() === "localhost") { resolved.push("127.0.0.1"); continue; }
+
+          if (tok.includes("/")) {
+            const parts = tok.split("/");
+            if (parts.length !== 2) throw new Error(`Invalid CIDR target: '${tok}'`);
+            const [base, maskStr] = parts;
+            const mask = Number(maskStr);
+            if (!isValidIPv4(base) || !/^\d+$/.test(maskStr) || mask < 16 || mask > 32) {
+              throw new Error(`Invalid CIDR target: '${tok}' (use IPv4 /16 to /32)`);
+            }
+            const maskInt = (0xffffffff << (32 - mask)) >>> 0;
+            const netInt = (ipToInt(base) & maskInt) >>> 0;
+            const bcastInt = (netInt | (~maskInt >>> 0)) >>> 0;
+            if (mask === 32) {
+              resolved.push(intToIp(netInt));
+            } else if (mask === 31) {
+              resolved.push(intToIp(netInt), intToIp(bcastInt));
+            } else {
+              const totalUsable = bcastInt - netInt - 1;
+              const step = totalUsable > previewCap ? Math.max(1, Math.floor(totalUsable / previewCap)) : 1;
+              let added = 0;
+              for (let cur = netInt + 1; cur < bcastInt && added < previewCap; cur += step) {
+                resolved.push(intToIp(cur >>> 0));
+                added++;
+              }
+              if (totalUsable > added) truncatedCount += (totalUsable - added);
+            }
+            continue;
+          }
+
+          if (tok.includes("-")) {
+            const dash = tok.indexOf("-");
+            const left = tok.slice(0, dash);
+            const right = tok.slice(dash + 1);
+            if (!isValidIPv4(left)) throw new Error(`Invalid IP range start: '${tok}'`);
+            const startInt = ipToInt(left);
+            let endInt;
+            if (right.includes(".")) {
+              if (!isValidIPv4(right)) throw new Error(`Invalid IP range end: '${tok}'`);
+              endInt = ipToInt(right);
+            } else {
+              if (!/^\d{1,3}$/.test(right) || Number(right) > 255) throw new Error(`Invalid IP range: '${tok}'`);
+              const octs = left.split(".").map(Number);
+              endInt = ipToInt(`${octs[0]}.${octs[1]}.${octs[2]}.${Number(right)}`);
+            }
+            if (endInt < startInt) throw new Error(`Invalid IP range '${tok}': end precedes start.`);
+            const total = endInt - startInt + 1;
+            const count = Math.min(total, previewCap);
+            for (let i = 0; i < count; i++) resolved.push(intToIp((startInt + i) >>> 0));
+            if (total > count) truncatedCount += (total - count);
+            continue;
+          }
+
+          if (isValidIPv4(tok)) { resolved.push(tok); continue; }
+          throw new Error(`Invalid target '${tok}'. Use IPv4 (192.168.1.10), range (192.168.1.10-15), CIDR (192.168.1.0/29), or localhost.`);
+        }
+
+        const unique = Array.from(new Set(resolved));
+        const external = unique.filter((ip) => !isLabIPv4(ip));
+        if (external.length && !ALLOW_EXTERNAL) {
+          throw new Error(`Blocked non-lab IP(s): ${external.slice(0, 5).join(", ")}. Only RFC1918/loopback targets are allowed unless launched with --allow-external.`);
+        }
+        return { ips: unique, truncatedCount };
+      }
+
+      /* ---------------- Deep Intelligence & Correlation Engine ---------------- */
+      function parseBannerMeta(f) {
+        const b = f.banner || "";
+        const meta = { software: "", os: "", flags: [] };
+        if (!b) return meta;
+        const sshM = b.match(/SSH-[\d.]+-([^\s|]+)/i);
+        if (sshM) meta.software = sshM[1].replace(/_/g, " ");
+        const srvM = b.match(/Server:\s*([^|\r\n]+)/i);
+        if (srvM) meta.software = srvM[1].trim();
+        const ftpM = b.match(/220[- ]\s*\(?([^)\r\n|]+)/i);
+        if (ftpM && !meta.software) meta.software = ftpM[1].trim();
+        if (f.port === 3306 && /^\d+\.\d+/.test(b)) meta.software = `MySQL ${b.split("-")[0]}`;
+        if (f.port === 6379 && b.includes("+PONG")) {
+          meta.software = "Redis (unauth)";
+          meta.flags.push({ label: "UNAUTH +PONG", cls: "crit" });
+        }
+        if (/werkzeug|simplehttp|flask|dev/i.test(b)) {
+          meta.flags.push({ label: "DEV SERVER", cls: "warn" });
+        }
+        if (/ubuntu/i.test(b)) meta.os = "Ubuntu Linux";
+        else if (/debian/i.test(b)) meta.os = "Debian Linux";
+        else if (/alpine/i.test(b)) meta.os = "Alpine Linux";
+        else if (/windows|microsoft/i.test(b)) meta.os = "Windows";
+        else if (/freebsd/i.test(b)) meta.os = "FreeBSD";
+        return meta;
+      }
+
+      function gradeTls(tls) {
+        if (!tls || tls.error) return null;
+        let pts = 100;
+        if (!tls.verified) pts -= 30;
+        if (tls.days_until_expiry != null && tls.days_until_expiry < 0) pts -= 50;
+        else if (tls.days_until_expiry != null && tls.days_until_expiry < 30) pts -= 15;
+        if (/TLSv1(\.0|\.1)?$/i.test(tls.protocol || "") && !/1\.[23]/.test(tls.protocol || "")) pts -= 35;
+        else if (tls.protocol === "TLSv1.2") pts -= 5;
+        if (/RC4|DES|MD5|NULL/i.test(tls.cipher || "")) pts -= 35;
+        const grade = pts >= 95 ? "A" : pts >= 80 ? "B" : pts >= 65 ? "C" : pts >= 45 ? "D" : "F";
+        return { grade, score: Math.max(0, pts) };
+      }
+
+      function gradeHttp(audit) {
+        if (!audit) return null;
+        const present = new Set(audit.present_security_headers || []);
+        const missing = audit.missing_security_headers || ALL_HTTP_HDRS.filter((h) => !present.has(h));
+        const ratio = present.size / Math.max(1, ALL_HTTP_HDRS.length);
+        const grade = ratio >= 0.85 ? "A" : ratio >= 0.65 ? "B" : ratio >= 0.4 ? "C" : ratio > 0 ? "D" : "F";
+        return { grade, presentCount: present.size, missingCount: missing.length, total: ALL_HTTP_HDRS.length };
+      }
+
+      function inferHostRole(host) {
+        const ports = new Set((host.open_ports || []).map((p) => p.port));
+        if (ports.has(6379) || ports.has(3306) || ports.has(5432) || ports.has(27017) || ports.has(1433)) return "DATA TIER";
+        if (ports.has(443) || ports.has(80) || ports.has(8080) || ports.has(8000)) return "WEB TIER";
+        if (ports.has(445) || ports.has(3389) || ports.has(22) || ports.has(23)) return "ADMIN/BASTION";
+        return host.open_port_count ? "SERVICE HOST" : "QUIET HOST";
+      }
+
+      function computeScoreBreakdown(host) {
+        return (host.open_ports || []).map((p) => {
+          let pts = RISK_WEIGHT[p.risk] || 1;
+          if (p.http_audit?.missing_security_headers?.length >= 3) pts += 2;
+          return { port: p.port, service: p.service, risk: p.risk, pts };
+        });
+      }
+
+      function detectAttackChains(report) {
+        const chains = [];
+        const hosts = report.hosts || [];
+
+        hosts.forEach((h) => {
+          const ports = new Map((h.open_ports || []).map((p) => [p.port, p]));
+          const has = (p) => ports.has(p);
+
+          const cleartext = [21, 23, 110, 143, 5985].filter(has);
+          const remoteAdmin = [22, 3389, 445, 5900].filter(has);
+          if (cleartext.length && remoteAdmin.length) {
+            chains.push({
+              id: `chain-clear-${h.ip}`,
+              severity: "Critical",
+              hostIp: h.ip,
+              fromPort: cleartext[0],
+              toPort: remoteAdmin[0],
+              mitre: "T1040 → T1021",
+              title: "Cleartext Auth → Lateral Admin Pivot",
+              nodes: `${h.ip}:${cleartext[0]} (${ports.get(cleartext[0]).service}) → :${remoteAdmin[0]} (${ports.get(remoteAdmin[0]).service})`,
+              desc: `Host exposes cleartext service (${cleartext.join(", ")}) alongside remote admin (${remoteAdmin.join(", ")}). Sniffed credentials enable direct lateral access.`
+            });
+          }
+
+          if (has(6379) && (ports.get(6379).banner || "").includes("+PONG")) {
+            chains.push({
+              id: `chain-redis-${h.ip}`,
+              severity: "Critical",
+              hostIp: h.ip,
+              fromPort: 6379,
+              toPort: 6379,
+              mitre: "T1190 → T1098",
+              title: "Unauthenticated Redis RCE / Key Injection",
+              nodes: `${h.ip}:6379/redis (+PONG without AUTH)`,
+              desc: "Redis responded to PING without authentication. Attackers can dump session tokens, alter cached state, or write SSH authorized_keys / cron jobs."
+            });
+          }
+
+          const webPorts = [80, 3000, 5000, 8000, 8080, 8888].filter(has);
+          const dbPorts = [1433, 1521, 3306, 5432, 6379, 9200, 27017].filter(has);
+          if (webPorts.length && dbPorts.length) {
+            chains.push({
+              id: `chain-webdb-${h.ip}`,
+              severity: "High",
+              hostIp: h.ip,
+              fromPort: webPorts[0],
+              toPort: dbPorts[0],
+              mitre: "T1190 → T1005",
+              title: "Co-located Web App & Exposed Data Store",
+              nodes: `${h.ip}:${webPorts[0]} → :${dbPorts[0]} (${ports.get(dbPorts[0]).service})`,
+              desc: "Web/dev HTTP surface and database tier are exposed on the same network interface without segmentation."
+            });
+          }
+
+          if (has(445) && (has(135) || has(139) || has(3389))) {
+            chains.push({
+              id: `chain-smb-${h.ip}`,
+              severity: "High",
+              hostIp: h.ip,
+              fromPort: 445,
+              toPort: has(3389) ? 3389 : 135,
+              mitre: "T1021.002",
+              title: "Windows SMB / RPC Lateral Surface",
+              nodes: `${h.ip}:445 (SMB) + :${has(3389) ? "3389 (RDP)" : "135 (RPC)"}`,
+              desc: "Multiple Windows lateral administration protocols exposed concurrently; high risk of relay or pass-the-hash pivoting."
+            });
+          }
+
+          webPorts.forEach((wp) => {
+            const p = ports.get(wp);
+            if (p.http_audit && p.http_audit.missing_security_headers && p.http_audit.missing_security_headers.length >= 3 && !has(443)) {
+              chains.push({
+                id: `chain-http-${h.ip}-${wp}`,
+                severity: "Medium",
+                hostIp: h.ip,
+                fromPort: wp,
+                toPort: wp,
+                mitre: "T1189 / T1557",
+                title: "Plaintext HTTP Missing Browser Defenses",
+                nodes: `${h.ip}:${wp} (${p.http_audit.missing_security_headers.length} headers missing, no 443)`,
+                desc: "Unencrypted HTTP service lacks HSTS, CSP, and clickjacking defenses, leaving sessions exposed to downgrade and XSS."
+              });
+            }
+          });
+        });
+
+        // Cross-host web -> db tier exposure chain
+        const webHosts = hosts.filter((h) => (h.open_ports || []).some((p) => [80, 443, 8000, 8080].includes(p.port)));
+        const dbHosts = hosts.filter((h) => (h.open_ports || []).some((p) => [3306, 5432, 6379, 27017, 1433].includes(p.port)));
+        if (webHosts.length && dbHosts.length) {
+          for (const wh of webHosts) {
+            for (const dh of dbHosts) {
+              if (wh.ip !== dh.ip) {
+                const wp = wh.open_ports.find((p) => [80, 443, 8000, 8080].includes(p.port));
+                const dp = dh.open_ports.find((p) => [3306, 5432, 6379, 27017, 1433].includes(p.port));
+                chains.push({
+                  id: `chain-xhost-${wh.ip}-${dh.ip}`,
+                  severity: dp.risk === "Critical" ? "Critical" : "High",
+                  hostIp: wh.ip,
+                  targetHostIp: dh.ip,
+                  fromPort: wp.port,
+                  toPort: dp.port,
+                  mitre: "T1190 → T1021",
+                  title: "Cross-Host Web → Database Pivot Vector",
+                  nodes: `${wh.ip}:${wp.port} (${wp.service}) ⟹ ${dh.ip}:${dp.port} (${dp.service})`,
+                  desc: `Compromise of public/web tier on ${wh.ip} gives direct TCP reachability to unsegmented ${dp.service} port ${dp.port} on ${dh.ip}.`
+                });
+                break;
+              }
+            }
+          }
+        }
+
+        return chains;
+      }
+
+      function buildPlaybooks(f) {
+        const ip = f.ip;
+        const p = f.port;
+        const ufw = `# Restrict or deny TCP/${p} (${f.service}) with UFW\nsudo ufw deny ${p}/tcp\n# Or allow only from trusted admin CIDR:\nsudo ufw allow from 192.168.56.0/24 to any port ${p} proto tcp`;
+        const iptables = `# Block external access to TCP/${p} (${f.service}) via iptables\nsudo iptables -A INPUT -p tcp --dport ${p} -s 127.0.0.1 -j ACCEPT\nsudo iptables -A INPUT -p tcp --dport ${p} -j DROP`;
+        const winps = `# Block inbound TCP/${p} (${f.service}) on Windows Defender Firewall\nNew-NetFirewallRule -DisplayName "PortWatch Block TCP ${p}" -Direction Inbound -Protocol TCP -LocalPort ${p} -Action Block`;
+
+        let svcCfg = `# Bind ${f.service} (TCP/${p}) to loopback & verify listening sockets\nss -tulpn | grep :${p}`;
+        if (p === 6379) {
+          svcCfg = `# /etc/redis/redis.conf — Eliminate unauthenticated Redis exposure\nbind 127.0.0.1 ::1\nprotected-mode yes\nrequirepass <STRONG_RANDOM_64_CHAR_SECRET>\nrename-command FLUSHALL ""\nrename-command CONFIG ""`;
+        } else if (p === 22) {
+          svcCfg = `# /etc/ssh/sshd_config — Harden SSH daemon\nPermitRootLogin no\nPasswordAuthentication no\nPubkeyAuthentication yes\nMaxAuthTries 3\nAllowUsers deploy-admin`;
+        } else if (p === 23) {
+          svcCfg = `# Disable Telnet immediately\nsudo systemctl stop telnet.socket inetd\nsudo systemctl disable telnet.socket\n# Use SSH (22/tcp) with key auth instead`;
+        } else if (p === 3306) {
+          svcCfg = `# /etc/mysql/mysql.conf.d/mysqld.cnf\nbind-address = 127.0.0.1\nrequire_secure_transport = ON`;
+        } else if (p === 445) {
+          svcCfg = `# PowerShell — Enforce SMB signing & disable SMBv1\nSet-SmbServerConfiguration -RequireSecuritySignature $true -EnableSMB1Protocol $false -Force`;
+        } else if (p === 2375) {
+          svcCfg = `# /etc/docker/daemon.json — Remove plaintext TCP socket (2375), bind Unix socket or mTLS (2376)\n{\n  "hosts": ["unix:///var/run/docker.sock"],\n  "tlsverify": true\n}`;
+        } else if (p === 11211) {
+          svcCfg = `# /etc/memcached.conf — Bind Memcached to loopback & disable UDP\n-l 127.0.0.1\n-U 0`;
+        } else if (p === 80 || p === 8080 || p === 8000) {
+          svcCfg = `# nginx site server block — Redirect HTTP -> HTTPS + Hardening Headers\nadd_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;\nadd_header Content-Security-Policy "default-src 'self'" always;\nadd_header X-Frame-Options "DENY" always;\nadd_header X-Content-Type-Options "nosniff" always;\nadd_header Referrer-Policy "strict-origin-when-cross-origin" always;`;
+        } else if (p === 443 || p === 8443) {
+          svcCfg = `# nginx / TLS 1.3 hardening\nssl_protocols TLSv1.2 TLSv1.3;\nssl_prefer_server_ciphers off;\nssl_stapling on;`;
+        }
+
+        return { ufw, iptables, winps, svcCfg };
+      }
+
+      /* ---------------- History Persistence (Preview Mode) ---------------- */
+      function persistDemoHistory() {
+        try { localStorage.setItem(HIST_KEY, JSON.stringify(demoHistory.slice(0, 20))); } catch (_) {}
+      }
+
+      function seedDemoHistory() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(HIST_KEY) || "null");
+          if (Array.isArray(saved) && saved.length) {
+            demoHistory = saved;
+            renderHistoryList(demoHistory.map(toHistorySummary));
+            return;
+          }
+        } catch (_) {}
+
+        const baseline = {
+          scan_id: 1, scanner_version: "5.1.0", engine: "preview",
+          target_input: "192.168.56.10, 192.168.56.20", port_input: "common",
+          timestamp_utc: "2026-11-29T08:00:00+00:00", duration_seconds: 0.64,
+          summary: { targets_expanded: 2, hosts_scanned: 2, ports_per_host: 30, total_open_ports: 6, severity_counts: { Critical: 2, High: 1, Medium: 2, Low: 0, Info: 1 } },
+          hosts: [
+            {
+              ip: "192.168.56.10", hostname: "lab-web-10.local", open_port_count: 3, exposure_score: 19, exposure_rating: "Medium",
+              open_ports: [
+                { port: 22, protocol: "tcp", state: "open", latency_ms: 1.2, service: "ssh", risk: "Medium", mitre: "T1021.004", cwe: "CWE-287", banner: "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6", security_note: "Enforce key-only auth." },
+                { port: 80, protocol: "tcp", state: "open", latency_ms: 0.9, service: "http", risk: "Medium", mitre: "T1190", cwe: "CWE-319", banner: "HTTP/1.1 301 Moved | Server: nginx/1.24.0", http_audit: { status_code: 301, server: "nginx/1.24.0", present_security_headers: ["x-content-type-options"], missing_security_headers: ["strict-transport-security", "content-security-policy", "x-frame-options", "referrer-policy", "permissions-policy"] }, security_note: "Redirect HTTP to HTTPS and apply missing headers." },
+                { port: 443, protocol: "tcp", state: "open", latency_ms: 1.1, service: "https", risk: "Info", mitre: "T1190", cwe: "CWE-295", banner: "", tls: { verified: true, protocol: "TLSv1.3", cipher: "TLS_AES_256_GCM_SHA384", subject_cn: "lab-web-10.local", issuer_cn: "Lab Internal CA", days_until_expiry: 312, sha256_fingerprint: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }, security_note: "TLS 1.3 active with AEAD cipher." }
+              ]
+            },
+            {
+              ip: "192.168.56.20", hostname: "lab-db-20.local", open_port_count: 3, exposure_score: 65, exposure_rating: "Critical",
+              open_ports: [
+                { port: 23, protocol: "tcp", state: "open", latency_ms: 1.5, service: "telnet", risk: "Critical", mitre: "T1040", cwe: "CWE-319", banner: "Ubuntu 22.04 LTS | login:", security_note: "Disable Telnet immediately." },
+                { port: 445, protocol: "tcp", state: "open", latency_ms: 1.4, service: "microsoft-ds", risk: "Critical", mitre: "T1021.002", cwe: "CWE-284", banner: "", security_note: "Restrict SMB to admin VLAN and enforce signing." },
+                { port: 3306, protocol: "tcp", state: "open", latency_ms: 1.8, service: "mysql", risk: "High", mitre: "T1190", cwe: "CWE-284", banner: "8.0.36-0ubuntu0.22.04.1", security_note: "Bind MySQL to 127.0.0.1." }
+              ]
+            }
+          ]
+        };
+        demoHistory = [baseline];
+        persistDemoHistory();
+        renderHistoryList(demoHistory.map(toHistorySummary));
+      }
+
+      function toHistorySummary(r) {
+        return {
+          id: r.scan_id,
+          timestamp_utc: r.timestamp_utc,
+          target_input: r.target_input,
+          port_input: r.port_input || "common",
+          hosts_scanned: r.summary?.hosts_scanned || 0,
+          total_open_ports: r.summary?.total_open_ports || 0,
+          critical_count: r.summary?.severity_counts?.Critical || 0,
+          high_count: r.summary?.severity_counts?.High || 0,
+          engine: r.engine || "preview",
+          cancelled: Boolean(r.cancelled),
+        };
+      }
+
+      function nextDemoScanId() {
+        return demoHistory.reduce((m, r) => Math.max(m, Number(r.scan_id) || 0), 0) + 1;
+      }
+
+      function buildDemoCandidates(ip) {
+        const lastOctet = Number(ip.split(".")[3]);
+        if (ip === "127.0.0.1") {
+          return {
+            hostname: "localhost",
+            candidates: [
+              { port: 22, service: "ssh", latency_ms: 0.4, risk: "Medium", mitre: "T1021.004", cwe: "CWE-287", banner: "SSH-2.0-OpenSSH_9.6p1", security_note: "SSH listening on loopback; enforce key-only auth." },
+              { port: 8000, service: "http-alt", latency_ms: 0.5, risk: "Medium", mitre: "T1190", cwe: "CWE-489", banner: "HTTP/1.1 200 OK | Server: SimpleHTTP/0.6 Python/3.12", http_audit: { status_code: 200, server: "SimpleHTTP/0.6 Python/3.12", present_security_headers: [], missing_security_headers: [...ALL_HTTP_HDRS] }, security_note: "Local Python dev server detected; avoid binding to 0.0.0.0." },
+              { port: 5432, service: "postgresql", latency_ms: 0.6, risk: "Low", mitre: "T1190", cwe: "CWE-284", banner: "", security_note: "PostgreSQL bound to loopback; verify pg_hba.conf SCRAM-SHA-256." }
+            ]
+          };
+        }
+        if (lastOctet % 4 === 2) {
+          return {
+            hostname: `lab-web-${lastOctet}.local`,
+            candidates: [
+              { port: 22, service: "ssh", latency_ms: 1.1, risk: "Medium", mitre: "T1021.004", cwe: "CWE-287", banner: "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6", security_note: "SSH exposed; enforce key-based auth and rate limits." },
+              { port: 80, service: "http", latency_ms: 0.8, risk: "Medium", mitre: "T1190", cwe: "CWE-319", banner: "HTTP/1.1 200 OK | Server: nginx/1.24.0", http_audit: { status_code: 200, server: "nginx/1.24.0", present_security_headers: ["x-content-type-options"], missing_security_headers: ["strict-transport-security", "content-security-policy", "x-frame-options", "referrer-policy", "permissions-policy"] }, security_note: "Plaintext HTTP open; redirect to HTTPS and add missing security headers." },
+              { port: 443, service: "https", latency_ms: 1.3, risk: "Info", mitre: "T1190", cwe: "CWE-295", banner: "", tls: { verified: true, self_signed: false, protocol: "TLSv1.3", cipher: "TLS_AES_256_GCM_SHA384", key_bits: 256, subject_cn: `lab-web-${lastOctet}.local`, issuer_cn: "Lab Internal CA", san: [`DNS:lab-web-${lastOctet}.local`, `IP:192.168.56.${lastOctet}`], days_until_expiry: 312, sha256_fingerprint: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }, security_note: "Verified TLS 1.3 with AEAD cipher negotiated." },
+              { port: 8080, service: "http-proxy", latency_ms: 1.9, risk: "Medium", mitre: "T1190", cwe: "CWE-489", banner: "HTTP/1.1 200 OK | Server: Werkzeug/3.0.1 Python/3.12", http_audit: { status_code: 200, server: "Werkzeug/3.0.1 Python/3.12", cors_wildcard: true, present_security_headers: [], missing_security_headers: [...ALL_HTTP_HDRS] }, security_note: "Werkzeug dev server exposed on 8080 with wildcard CORS; place behind production reverse proxy." }
+            ]
+          };
+        }
+        if (lastOctet % 4 === 3) {
+          return {
+            hostname: `lab-app-${lastOctet}.local`,
+            candidates: [
+              { port: 22, service: "ssh", latency_ms: 1.3, risk: "Medium", mitre: "T1021.004", cwe: "CWE-287", banner: "SSH-2.0-OpenSSH_8.9p1", security_note: "Restrict SSH ingress to bastion." },
+              { port: 3000, service: "http-dev", latency_ms: 0.9, risk: "Medium", mitre: "T1190", cwe: "CWE-489", banner: "HTTP/1.1 200 OK | Server: Express", http_audit: { status_code: 200, server: "Express", cookie_count: 1, cookie_issues: [{ name: "connect.sid", issues: ["missing HttpOnly", "missing SameSite"] }], present_security_headers: ["x-frame-options", "x-content-type-options"], missing_security_headers: ["strict-transport-security", "content-security-policy", "referrer-policy", "permissions-policy"] }, security_note: "App server exposed directly; harden session cookies and terminate TLS via gateway." },
+              { port: 8443, service: "https-alt", latency_ms: 2.1, risk: "Medium", mitre: "T1190", cwe: "CWE-295", banner: "", tls: { verified: false, self_signed: true, verify_error: "DEPTH_ZERO_SELF_SIGNED_CERT", protocol: "TLSv1.2", cipher: "ECDHE-RSA-AES128-GCM-SHA256", key_bits: 2048, subject_cn: `lab-app-${lastOctet}.local`, issuer_cn: `lab-app-${lastOctet}.local`, san: [`DNS:lab-app-${lastOctet}.local`], days_until_expiry: 18, sha256_fingerprint: "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b" }, security_note: "Self-signed certificate expiring in 18 days; replace with CA-issued cert." }
+            ]
+          };
+        }
+        return {
+          hostname: `lab-db-${lastOctet}.local`,
+          candidates: [
+            { port: 21, service: "ftp", latency_ms: 1.6, risk: "High", mitre: "T1040 / T1078", cwe: "CWE-319", banner: "220 (vsFTPd 3.0.5)", security_note: "Cleartext FTP service; migrate transfers to SFTP." },
+            { port: 22, service: "ssh", latency_ms: 1.0, risk: "Medium", mitre: "T1021.004", cwe: "CWE-287", banner: "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6", security_note: "SSH exposed; enforce key-based auth and disable root login." },
+            { port: 445, service: "microsoft-ds", latency_ms: 1.4, risk: "Critical", mitre: "T1021.002", cwe: "CWE-284", banner: "", security_note: "SMB reachable on lab subnet; enforce SMB signing and segment VLANs." },
+            { port: 3306, service: "mysql", latency_ms: 1.7, risk: "High", mitre: "T1190", cwe: "CWE-284", banner: "8.0.36-0ubuntu0.22.04.1", security_note: "MySQL listening on network interface; bind locally." },
+            { port: 6379, service: "redis", latency_ms: 0.7, risk: "Critical", mitre: "T1190", cwe: "CWE-306", banner: "+PONG", security_note: "Redis answered PING without authentication; enable ACLs and bind locally." }
+          ]
+        };
+      }
+
+      function applyProbeFlags(candidate, opts) {
+        const out = { protocol: "tcp", state: "open", ...candidate };
+        if (!opts.banner) out.banner = "";
+        if (!opts.http_audit) delete out.http_audit;
+        if (!opts.tls) delete out.tls;
+        return out;
+      }
+
+      function finalizeReportStats(report) {
+        const sev = { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 };
+        let openTotal = 0;
+        (report.hosts || []).forEach((h) => {
+          let score = 0;
+          h.open_ports.sort((a, b) => a.port - b.port);
+          h.open_ports.forEach((p) => {
+            openTotal++;
+            sev[p.risk] = (sev[p.risk] || 0) + 1;
+            score += RISK_WEIGHT[p.risk] || 1;
+            if (p.http_audit?.missing_security_headers?.length >= 3) score += 2;
+          });
+          h.open_port_count = h.open_ports.length;
+          h.exposure_score = Math.min(100, score);
+          h.exposure_rating = h.exposure_score >= 50 ? "Critical" : h.exposure_score >= 25 ? "High" : h.exposure_score >= 10 ? "Medium" : h.exposure_score > 0 ? "Low" : "Minimal";
+        });
+        report.summary.total_open_ports = openTotal;
+        report.summary.severity_counts = sev;
+        return report;
+      }
+
+      /* ---------------- Client-side Diff ---------------- */
+      function computeClientDiff(baseline, current) {
+        const bHosts = Object.fromEntries((baseline.hosts || []).map((h) => [h.ip, h]));
+        const cHosts = Object.fromEntries((current.hosts || []).map((h) => [h.ip, h]));
+        const ips = Array.from(new Set([...Object.keys(bHosts), ...Object.keys(cHosts)])).sort();
+        const newOpen = [], closed = [], changed = [], deltas = [];
+        ips.forEach((ip) => {
+          const bp = Object.fromEntries((bHosts[ip]?.open_ports || []).map((p) => [p.port, p]));
+          const cp = Object.fromEntries((cHosts[ip]?.open_ports || []).map((p) => [p.port, p]));
+          Object.keys(cp).forEach((k) => {
+            if (!bp[k]) newOpen.push({ ip, port: cp[k].port, service: cp[k].service, risk: cp[k].risk });
+            else if (bp[k].risk !== cp[k].risk || (bp[k].banner || "") !== (cp[k].banner || "")) {
+              changed.push({
+                ip, port: cp[k].port, service: cp[k].service,
+                prev_risk: bp[k].risk, curr_risk: cp[k].risk,
+                prev_banner: bp[k].banner || "", curr_banner: cp[k].banner || ""
+              });
+            }
+          });
+          Object.keys(bp).forEach((k) => { if (!cp[k]) closed.push({ ip, port: bp[k].port, service: bp[k].service, risk: bp[k].risk }); });
+          const bs = bHosts[ip]?.exposure_score || 0, cs = cHosts[ip]?.exposure_score || 0;
+          if (bs !== cs || Object.keys(bp).length !== Object.keys(cp).length) {
+            deltas.push({ ip, baseline_score: bs, current_score: cs, score_delta: cs - bs });
+          }
+        });
+        return {
+          baseline_timestamp: baseline.timestamp_utc,
+          current_timestamp: current.timestamp_utc,
+          new_open_ports: newOpen, closed_ports: closed, changed_ports: changed, host_deltas: deltas,
+          has_changes: Boolean(newOpen.length || closed.length || changed.length || deltas.length)
+        };
+      }
+
+      function renderDiff(diff) {
+        if (!diff.has_changes) {
+          driftContent.innerHTML = `<div class="note-box">No attack surface drift detected vs baseline (${esc((diff.baseline_timestamp || "").slice(0, 19).replace("T", " "))}).</div>`;
+          return;
+        }
+        const newRows = (diff.new_open_ports || []).map((d) =>
+          `<li class="diff-row"><span><span class="tag-new">+ NEW</span> ${esc(d.ip)}:${d.port}/tcp (${esc(d.service)})</span><span class="sev-dot sev-${d.risk.toLowerCase()}">${esc(d.risk)}</span></li>`
+        ).join("");
+        const closedRows = (diff.closed_ports || []).map((d) =>
+          `<li class="diff-row"><span><span class="tag-closed">- CLOSED</span> ${esc(d.ip)}:${d.port}/tcp (${esc(d.service)})</span><span class="muted">remediated</span></li>`
+        ).join("");
+        const chgRows = (diff.changed_ports || []).map((d) =>
+          `<li class="diff-row"><span><span class="tag-chg">~ DRIFT</span> ${esc(d.ip)}:${d.port}/tcp (${esc(d.prev_risk)} → ${esc(d.curr_risk)})</span><span class="muted">${esc((d.curr_banner || "banner Δ").slice(0, 22))}</span></li>`
+        ).join("");
+        const deltaRows = (diff.host_deltas || []).map((d) =>
+          `<li class="diff-row"><span>${esc(d.ip)}</span><span>${d.baseline_score} &rarr; ${d.current_score} (${d.score_delta > 0 ? "+" : ""}${d.score_delta})</span></li>`
+        ).join("");
+        driftContent.innerHTML = `
+          <div class="kv-grid" style="margin-bottom:10px">
+            <div class="kv-box"><div class="kv-label">Newly Exposed</div><div class="kv-val" style="color:var(--crit)">+${(diff.new_open_ports || []).length}</div></div>
+            <div class="kv-box"><div class="kv-label">Closed / Fixed</div><div class="kv-val" style="color:var(--green)">-${(diff.closed_ports || []).length}</div></div>
+          </div>
+          ${newRows ? `<div class="section-h">Newly Exposed</div><ul class="diff-list">${newRows}</ul>` : ""}
+          ${closedRows ? `<div class="section-h">Closed Since Baseline</div><ul class="diff-list">${closedRows}</ul>` : ""}
+          ${chgRows ? `<div class="section-h">Banner / Risk Changes</div><ul class="diff-list">${chgRows}</ul>` : ""}
+          ${deltaRows ? `<div class="section-h">Host Exposure Deltas</div><ul class="diff-list">${deltaRows}</ul>` : ""}
+        `;
+      }
+
+      /* ---------------- History Management ---------------- */
+      function renderHistoryList(items) {
+        const prevBase = baselineSelect.value;
+        const prevComp = compareSelect.value;
+
+        if (!items.length) {
+          historyList.innerHTML = `<li class="muted">No saved scans yet.</li>`;
+          baselineSelect.innerHTML = `<option value="">No baseline</option>`;
+          compareSelect.innerHTML = `<option value="">No scan</option>`;
+          return;
+        }
+        historyList.innerHTML = items.map((s) => `
+          <li class="hist-item" data-id="${s.id}">
+            <div class="hist-top">
+              <span>#${s.id} &middot; ${esc(s.target_input)}</span>
+              <span>${s.total_open_ports} open${s.cancelled ? " (partial)" : ""}</span>
+            </div>
+            <div class="hist-meta">
+              ${esc((s.timestamp_utc || "").slice(0, 19).replace("T", " "))} &middot; crit:${s.critical_count} high:${s.high_count} &middot; ${esc(s.engine || "preview")}
+            </div>
+            <div class="hist-actions">
+              <button class="btn btn-sm hist-load" data-id="${s.id}">Load</button>
+              <button class="btn btn-sm hist-base" data-id="${s.id}">Set Baseline</button>
+              <button class="btn btn-sm hist-del" data-id="${s.id}">Delete</button>
+            </div>
+          </li>
+        `).join("");
+
+        const optsHtml = items.map((s) =>
+          `<option value="${s.id}">#${s.id} — ${esc(s.target_input)} (${(s.timestamp_utc || "").slice(0, 16).replace("T", " ")})</option>`
+        ).join("");
+        baselineSelect.innerHTML = optsHtml;
+        compareSelect.innerHTML = optsHtml;
+
+        if (prevBase && items.some((x) => String(x.id) === prevBase)) baselineSelect.value = prevBase;
+        else if (items.length > 1) baselineSelect.value = String(items[items.length - 1].id);
+
+        if (prevComp && items.some((x) => String(x.id) === prevComp)) compareSelect.value = prevComp;
+        else if (latestReport?.scan_id && items.some((x) => x.id === latestReport.scan_id)) compareSelect.value = String(latestReport.scan_id);
+
+        historyList.querySelectorAll(".hist-load").forEach((b) => b.addEventListener("click", () => loadScanById(Number(b.dataset.id))));
+        historyList.querySelectorAll(".hist-base").forEach((b) => b.addEventListener("click", () => {
+          baselineSelect.value = String(b.dataset.id);
+          switchRightTab("drift");
+          runDiff();
+        }));
+        historyList.querySelectorAll(".hist-del").forEach((b) => b.addEventListener("click", () => deleteScanById(Number(b.dataset.id))));
+      }
+
+      async function refreshHistory() {
+        if (!liveBackend) return;
+        const r = await fetch("/api/history", { headers: apiHeaders() });
+        if (r.ok) renderHistoryList((await r.json()).scans || []);
+      }
+
+      async function loadScanById(id) {
+        if (liveBackend) {
+          const r = await fetch(`/api/history/${id}`, { headers: apiHeaders() });
+          if (r.ok) { ingestReport(await r.json()); showToast(`Loaded scan #${id}`); }
+        } else {
+          const found = demoHistory.find((x) => x.scan_id === id);
+          if (found) { ingestReport(found); showToast(`Loaded scan #${id}`); }
+        }
+      }
+
+      async function deleteScanById(id) {
+        if (liveBackend) {
+          const r = await fetch(`/api/history/${id}`, { method: "DELETE", headers: apiHeaders() });
+          if (r.ok) { await refreshHistory(); showToast(`Deleted scan #${id}`); }
+        } else {
+          demoHistory = demoHistory.filter((x) => x.scan_id !== id);
+          persistDemoHistory();
+          renderHistoryList(demoHistory.map(toHistorySummary));
+          showToast(`Deleted scan #${id}`);
+        }
+      }
+
+      async function runDiff() {
+        const baseId = Number(baselineSelect.value);
+        const compId = Number(compareSelect.value) || latestReport?.scan_id;
+        if (!baseId || !compId) return;
+        if (liveBackend) {
+          const r = await fetch(`/api/diff?baseline=${baseId}&current=${compId}`, { headers: apiHeaders() });
+          if (r.ok) renderDiff(await r.json());
+        } else {
+          const base = demoHistory.find((x) => x.scan_id === baseId);
+          const comp = demoHistory.find((x) => x.scan_id === compId) || latestReport;
+          if (base && comp) renderDiff(computeClientDiff(base, comp));
+        }
+      }
+
+      /* ---------------- Summary, Tabs & Table ---------------- */
+      function renderSummary(report) {
+        const s = report.summary || { total_open_ports: 0, severity_counts: {} };
+        const sev = s.severity_counts || {};
+        document.getElementById("stOpen").textContent = s.total_open_ports || 0;
+        document.getElementById("stCrit").textContent = sev.Critical || 0;
+        document.getElementById("stHigh").textContent = sev.High || 0;
+        document.getElementById("stMed").textContent = sev.Medium || 0;
+        document.getElementById("stLow").textContent = sev.Low || 0;
+        document.getElementById("stInfo").textContent = sev.Info || 0;
+        document.getElementById("stProg").textContent = report.cancelled ? "stopped" : `${report.duration_seconds ?? 0}s`;
+
+        const hosts = report.hosts || [];
+        let peakHost = null;
+        hosts.forEach((h) => { if (!peakHost || h.exposure_score > peakHost.exposure_score) peakHost = h; });
+        const stPeak = document.getElementById("stPeak");
+        const peakBtn = document.getElementById("peakHostBtn");
+        if (peakHost && peakHost.exposure_score > 0) {
+          stPeak.textContent = `${peakHost.ip} (${peakHost.exposure_score})`;
+          peakBtn.dataset.ip = peakHost.ip;
+          peakBtn.classList.toggle("warn", peakHost.exposure_score >= 50);
+        } else {
+          stPeak.textContent = "0 / 100";
+          peakBtn.dataset.ip = "";
+          peakBtn.classList.remove("warn");
+        }
+
+        const stChains = document.getElementById("stChains");
+        const chainsBtn = document.getElementById("chainsBtn");
+        stChains.textContent = detectedChains.length;
+        chainsBtn.classList.toggle("warn", detectedChains.some((c) => c.severity === "Critical"));
+
+        const rtts = flatFindings.map((f) => f.latency_ms).filter((x) => typeof x === "number");
+        document.getElementById("stAvgRtt").textContent = rtts.length
+          ? `${(rtts.reduce((a, b) => a + b, 0) / rtts.length).toFixed(2)}ms`
+          : "—";
+      }
+
+      function syncHostTabActiveUI() {
+        hostTabs.querySelectorAll(".tab-btn").forEach((b) => {
+          const active = b.dataset.host === activeHost;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", active ? "true" : "false");
+        });
+      }
+
+      function syncSevUI() {
+        const val = sevSelect.value;
+        document.querySelectorAll("#sevPills .sev-chip").forEach((c) => {
+          c.classList.toggle("active", c.dataset.sev === val);
+        });
+      }
+
+      function renderHostTabs(report) {
+        if (!report.hosts.some((h) => h.ip === activeHost)) activeHost = "ALL";
+        const btns = [`<button class="tab-btn ${activeHost === "ALL" ? "active" : ""}" role="tab" aria-selected="${activeHost === "ALL"}" data-host="ALL">All (${report.hosts.length})</button>`];
+        report.hosts.forEach((h) => {
+          const act = activeHost === h.ip;
+          btns.push(`<button class="tab-btn ${act ? "active" : ""}" role="tab" aria-selected="${act}" data-host="${esc(h.ip)}">${esc(h.ip)} (${h.open_port_count})</button>`);
+        });
+        hostTabs.innerHTML = btns.join("");
+        hostTabs.querySelectorAll(".tab-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            activeHost = b.dataset.host;
+            syncHostTabActiveUI();
+            renderTable();
+            if (activeView === "topology") renderTopology();
+          });
+        });
+      }
+
+      function sortFindings(list) {
+        return [...list].sort((a, b) => {
+          if (sortCol === "port") return (a.port - b.port) * sortDir;
+          if (sortCol === "latency") return ((a.latency_ms || 0) - (b.latency_ms || 0)) * sortDir;
+          if (sortCol === "risk") return ((RISK_RANK[a.risk] ?? 9) - (RISK_RANK[b.risk] ?? 9)) * sortDir || (a.port - b.port);
+          if (sortCol === "ip") return a.ip.localeCompare(b.ip) * sortDir || (a.port - b.port);
+          if (sortCol === "service") return a.service.localeCompare(b.service) * sortDir;
+          return 0;
+        });
+      }
+
+      function resetAllFilters() {
+        sevSelect.value = "ALL";
+        searchBox.value = "";
+        activeHost = "ALL";
+        syncHostTabActiveUI();
+        syncSevUI();
+        renderTable();
+      }
+
+      function renderTable() {
+        const sevFilter = sevSelect.value;
+        const q = (searchBox.value || "").trim().toLowerCase();
+        const filtered = flatFindings.filter((item) => {
+          if (activeHost !== "ALL" && item.ip !== activeHost) return false;
+          if (sevFilter !== "ALL" && item.risk !== sevFilter) return false;
+          if (q && !item._search.includes(q)) return false;
+          return true;
+        });
+        visibleFindings = sortFindings(filtered);
+
+        if (!visibleFindings.length) {
+          const emptyMsg = flatFindings.length
+            ? "No open ports match the current filter."
+            : "No open TCP ports discovered on the target(s).";
+          findingsBody.innerHTML = `<tr><td colspan="6" class="empty-state"><p>${emptyMsg}</p>${flatFindings.length ? '<button class="btn" id="resetFilterBtn">Reset filters</button>' : ""}</td></tr>`;
+          const rb = document.getElementById("resetFilterBtn");
+          if (rb) rb.addEventListener("click", resetAllFilters);
+          return;
+        }
+        if (!visibleFindings.some((f) => f._key === selectedKey)) {
+          selectedKey = visibleFindings[0]._key;
+        }
+        const maxRtt = Math.max(2, ...visibleFindings.map((f) => f.latency_ms || 0));
+
+        findingsBody.innerHTML = visibleFindings.map((f) => {
+          const sel = f._key === selectedKey ? "selected" : "";
+          const hostSub = f.hostname ? `<span class="host-sub">${esc(f.hostname)}</span>` : "";
+          const hasNote = analystNotes[f._key] ? `<span class="note-dot" title="Has analyst note"></span>` : "";
+          const rttPct = f.latency_ms != null ? Math.max(8, Math.round((f.latency_ms / maxRtt) * 100)) : 0;
+
+          const meta = f._meta || {};
+          const badges = [];
+          if (meta.software) badges.push(`<span class="mini-tag">${esc(meta.software)}</span>`);
+          if (f._tlsGrade) badges.push(`<span class="mini-tag ${f._tlsGrade.grade === "A" ? "good" : f._tlsGrade.grade === "B" ? "" : "warn"}">TLS ${f._tlsGrade.grade}</span>`);
+          if (f._httpGrade) badges.push(`<span class="mini-tag ${f._httpGrade.grade === "A" || f._httpGrade.grade === "B" ? "good" : "warn"}">HTTP ${f._httpGrade.grade}</span>`);
+          (meta.flags || []).forEach((fl) => badges.push(`<span class="mini-tag ${fl.cls}">${esc(fl.label)}</span>`));
+
+          return `<tr class="${sel}" data-key="${esc(f._key)}" tabindex="0" aria-selected="${sel ? "true" : "false"}">
+            <td class="mono">${esc(f.ip)}${hostSub}</td>
+            <td class="mono">${f.port}/tcp${hasNote}</td>
+            <td>${esc(f.service)}</td>
+            <td><span class="sev-dot sev-${f.risk.toLowerCase()}">${esc(f.risk)}</span></td>
+            <td class="mono muted">
+              <div class="rtt-cell">
+                <span>${f.latency_ms ?? "—"} ms</span>
+                <div class="rtt-bar-bg"><div class="rtt-bar-fill" style="width:${rttPct}%"></div></div>
+              </div>
+            </td>
+            <td>
+              <div class="intel-cell">
+                ${badges.length ? `<div class="intel-badges">${badges.join("")}</div>` : ""}
+                <div class="banner-trunc">${f.banner ? esc(f.banner) : '<span class="muted">—</span>'}</div>
+              </div>
+            </td>
+          </tr>`;
+        }).join("");
+
+        findingsBody.querySelectorAll("tr[data-key]").forEach((row) => {
+          row.addEventListener("click", () => selectFinding(row.dataset.key));
+          row.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectFinding(row.dataset.key); }
+          });
+        });
+
+        const cur = visibleFindings.find((f) => f._key === selectedKey);
+        if (cur) {
+          renderInspector(cur);
+          renderHardening(cur);
+        }
+      }
+
+      function selectFinding(key, focusInspector = false) {
+        if (selectedKey !== key) simulatedFixed = new Set();
+        selectedKey = key;
+        renderTable();
+        if (activeView === "topology") renderTopology();
+        if (focusInspector) switchRightTab("inspector");
+      }
+
+      /* ---------------- Inspector & Hardening Panels ---------------- */
+      function renderInspector(f) {
+        const hostObj = (latestReport?.hosts || []).find((h) => h.ip === f.ip) || { ip: f.ip, open_ports: [f], exposure_score: f.exposure_score, exposure_rating: f.exposure_rating };
+        const contribs = computeScoreBreakdown(hostObj);
+        const meterColor = f.exposure_score >= 50 ? "var(--crit)" : f.exposure_score >= 25 ? "var(--high)" : f.exposure_score >= 10 ? "var(--med)" : "var(--green)";
+        const meta = f._meta || {};
+        const cwe = f.cwe || PORT_CWE[f.port] || "CWE-284";
+
+        let extraBlocks = "";
+        if (f.banner) {
+          extraBlocks += `<div class="section-h"><span>Captured Banner</span>${meta.os ? `<span class="chip">${esc(meta.os)}</span>` : ""}</div><div class="code-block">${esc(f.banner)}</div>`;
+        }
+        if (f.tls && !f.tls.error) {
+          const tg = f._tlsGrade || gradeTls(f.tls);
+          const vLabel = f.tls.verified ? "verified CA" : `unverified (${f.tls.verify_error || (f.tls.self_signed ? "self-signed" : "untrusted")})`;
+          const expLabel = f.tls.days_until_expiry != null ? `${f.tls.days_until_expiry}d left` : "n/a";
+          const expPct = f.tls.days_until_expiry != null ? Math.max(4, Math.min(100, Math.round((f.tls.days_until_expiry / 365) * 100))) : 50;
+          extraBlocks += `
+            <div class="section-h"><span>TLS Certificate Scorecard</span><span class="grade-badge grade-${tg.grade}">Grade ${tg.grade}</span></div>
+            <div class="kv-grid">
+              <div class="kv-box"><div class="kv-label">Protocol</div><div class="kv-val">${esc(f.tls.protocol)} (${esc(vLabel)})</div></div>
+              <div class="kv-box"><div class="kv-label">Expiry</div><div class="kv-val">${esc(expLabel)}</div><div class="meter-track" style="margin-top:4px;height:4px"><div class="meter-fill" style="width:${expPct}%;background:${f.tls.days_until_expiry < 30 ? "var(--crit)" : "var(--green)"}"></div></div></div>
+              <div class="kv-box"><div class="kv-label">Subject CN</div><div class="kv-val">${esc(f.tls.subject_cn || "—")}</div></div>
+              <div class="kv-box"><div class="kv-label">Issuer${f.tls.key_bits ? ` (${f.tls.key_bits}b)` : ""}</div><div class="kv-val">${esc(f.tls.issuer_cn || "—")}</div></div>
+            </div>
+            <div class="code-block">Cipher: ${esc(f.tls.cipher)}${f.tls.san?.length ? `\nSANs: ${esc(f.tls.san.join(", "))}` : ""}\nSHA-256: ${esc(f.tls.sha256_fingerprint || "—")}</div>
+          `;
+        } else if (f.tls && f.tls.error) {
+          extraBlocks += `<div class="section-h">TLS Probe</div><div class="code-block" style="color:var(--high)">${esc(f.tls.error)}</div>`;
+        }
+
+        if (f.http_audit) {
+          const hg = f._httpGrade || gradeHttp(f.http_audit);
+          const present = new Set(f.http_audit.present_security_headers || []);
+          const items = ALL_HTTP_HDRS.map((h) => {
+            const ok = present.has(h);
+            return `<li class="hdr-item"><span>${esc(h)}</span><span class="${ok ? "hdr-ok" : "hdr-miss"}">${ok ? "✓ present" : "✗ missing"}</span></li>`;
+          }).join("");
+          const cookieWarn = (f.http_audit.cookie_issues || []).map((ci) =>
+            `<li class="hdr-item"><span>Cookie: ${esc(ci.name)}</span><span class="hdr-miss">${esc(ci.issues.join(", "))}</span></li>`
+          ).join("");
+          extraBlocks += `
+            <div class="section-h"><span>HTTP Security Headers (${hg.presentCount}/${hg.total})</span><span class="grade-badge grade-${hg.grade}">Grade ${hg.grade}</span></div>
+            <div class="tag-row" style="margin:0 0 7px">
+              ${f.http_audit.server ? `<span class="chip">Server: ${esc(f.http_audit.server)}</span>` : ""}
+              ${f.http_audit.x_powered_by ? `<span class="chip">X-Powered-By: ${esc(f.http_audit.x_powered_by)}</span>` : ""}
+              ${f.http_audit.cors_wildcard ? `<span class="mini-tag warn">CORS: * wildcard</span>` : ""}
+              ${f.http_audit.redirect_to ? `<span class="chip">Redirects &rarr; ${esc(f.http_audit.redirect_to)}</span>` : ""}
+            </div>
+            <ul class="hdr-list">${items}${cookieWarn}</ul>
+          `;
+        }
+
+        const savedNote = analystNotes[f._key] || "";
+        const hostChains = detectedChains.filter((c) => c.hostIp === f.ip || c.targetHostIp === f.ip);
+        const ticketMd = [
+          `### [${f.risk}] Exposed ${f.ip}:${f.port}/tcp (${f.service})`,
+          `- **Host:** ${f.ip}${f.hostname ? ` (${f.hostname})` : ""} | **Role:** ${inferHostRole(hostObj)}`,
+          `- **Classification:** MITRE \`${f.mitre}\` | \`${cwe}\``,
+          `- **RTT:** ${f.latency_ms ?? "—"} ms | **Host Exposure:** ${f.exposure_score}/100 (${f.exposure_rating})`,
+          f.banner ? `- **Banner:** \`${f.banner}\`` : "",
+          `- **Guidance:** ${f.security_note}`,
+          savedNote ? `- **Analyst Note:** ${savedNote}` : ""
+        ].filter(Boolean).join("\n");
+
+        inspectorPanel.innerHTML = `
+          <div class="insp-header">
+            <div>
+              <h2 class="insp-title">${esc(f.ip)}:${f.port}/tcp</h2>
+              <div class="insp-sub">${esc(f.hostname || "no PTR record")} &middot; ${esc(inferHostRole(hostObj))}</div>
+              <div class="tag-row">
+                <span class="chip">MITRE ${esc(f.mitre)}</span>
+                <span class="chip">${esc(cwe)}</span>
+                ${meta.software ? `<span class="chip">${esc(meta.software)}</span>` : ""}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+              <span class="sev-dot sev-${f.risk.toLowerCase()}">${esc(f.risk)}</span>
+              <button class="copy-btn" id="copyTicketBtn" title="Copy Markdown remediation ticket">Copy Ticket</button>
+            </div>
+          </div>
+
+          <div class="meter-wrap">
+            <div class="meter-top"><span>Explainable host exposure</span><span>${f.exposure_score} / 100 (${esc(f.exposure_rating)})</span></div>
+            <div class="meter-track"><div class="meter-fill" style="width:${f.exposure_score}%;background:${meterColor}"></div></div>
+            <div class="score-contrib">
+              ${contribs.map((c) => `<span class="contrib-pill">${c.port}/${esc(c.service)} +${c.pts}</span>`).join("")}
+            </div>
+          </div>
+
+          <div class="kv-grid">
+            <div class="kv-box"><div class="kv-label">Service</div><div class="kv-val">${esc(f.service)}</div></div>
+            <div class="kv-box"><div class="kv-label">Fingerprinted Stack</div><div class="kv-val">${esc(meta.software || "Unparsed")}</div></div>
+            <div class="kv-box"><div class="kv-label">Latency</div><div class="kv-val">${f.latency_ms ?? "—"} ms</div></div>
+            <div class="kv-box"><div class="kv-label">Socket State</div><div class="kv-val">open (SYN-ACK)</div></div>
+          </div>
+
+          <div class="section-h"><span>Hardening Guidance</span><button class="copy-btn" id="jumpHardeningBtn">Simulate Fix &rarr;</button></div>
+          <div class="note-box">${esc(f.security_note)}</div>
+
+          ${hostChains.length ? `
+            <div class="section-h"><span>Related Attack Chains (${hostChains.length})</span></div>
+            <div class="note-box" style="border-left-color:var(--crit)">${hostChains.map((c) => `<div><strong>${esc(c.title)}</strong>: <span class="mono">${esc(c.nodes)}</span></div>`).join("")}</div>
+          ` : ""}
+
+          ${extraBlocks}
+
+          <div class="section-h"><span>Analyst Scratchpad</span><span id="noteStatus" class="muted" style="font-weight:400;text-transform:none">auto-saved locally</span></div>
+          <textarea id="noteInput" class="scratchpad" aria-label="Analyst notes for ${esc(f._key)}" placeholder="Document verification results, ticket IDs, or owner notes for ${esc(f.ip)}:${f.port}...">${esc(savedNote)}</textarea>
+        `;
+
+        document.getElementById("jumpHardeningBtn")?.addEventListener("click", () => switchRightTab("hardening"));
+        document.getElementById("copyTicketBtn")?.addEventListener("click", () => copyText(ticketMd, "Copied finding ticket (Markdown)"));
+
+        const noteInput = document.getElementById("noteInput");
+        const noteStatus = document.getElementById("noteStatus");
+        const saveNoteOnly = () => {
+          const val = noteInput.value.trim();
+          if (val) analystNotes[f._key] = val;
+          else delete analystNotes[f._key];
+          try { localStorage.setItem(NOTES_KEY, JSON.stringify(analystNotes)); } catch (_) {}
+          const row = findingsBody.querySelector(`tr[data-key="${CSS.escape(f._key)}"] td:nth-child(2)`);
+          if (row) {
+            const existingDot = row.querySelector(".note-dot");
+            if (val && !existingDot) row.insertAdjacentHTML("beforeend", `<span class="note-dot" title="Has analyst note"></span>`);
+            else if (!val && existingDot) existingDot.remove();
+          }
+          if (noteStatus) noteStatus.textContent = val ? "saved ✓" : "cleared";
+        };
+        noteInput?.addEventListener("input", () => {
+          if (noteStatus) noteStatus.textContent = "saving...";
+          clearTimeout(noteDebounce);
+          noteDebounce = setTimeout(saveNoteOnly, 240);
+        });
+        noteInput?.addEventListener("blur", saveNoteOnly);
+      }
+
+      function isChainBrokenByFixes(chain, fixedSet) {
+        const k1 = `${chain.hostIp}:${chain.fromPort}`;
+        const k2 = `${chain.targetHostIp || chain.hostIp}:${chain.toPort}`;
+        return fixedSet.has(k1) || fixedSet.has(k2);
+      }
+
+      function renderHardening(f) {
+        const hostObj = (latestReport?.hosts || []).find((h) => h.ip === f.ip);
+        const hostPorts = hostObj ? hostObj.open_ports : [f];
+        const currentScore = hostObj ? hostObj.exposure_score : f.exposure_score;
+
+        let projectedScore = 0;
+        hostPorts.forEach((p) => {
+          const key = `${f.ip}:${p.port}`;
+          if (simulatedFixed.has(key)) return;
+          let pts = RISK_WEIGHT[p.risk] || 1;
+          if (p.http_audit?.missing_security_headers?.length >= 3) pts += 2;
+          projectedScore += pts;
+        });
+        projectedScore = Math.min(100, projectedScore);
+        const projRating = projectedScore >= 50 ? "Critical" : projectedScore >= 25 ? "High" : projectedScore >= 10 ? "Medium" : projectedScore > 0 ? "Low" : "Minimal";
+        const delta = projectedScore - currentScore;
+
+        const hostRelatedChains = detectedChains.filter((c) => c.hostIp === f.ip || c.targetHostIp === f.ip);
+        const brokenChainsCount = hostRelatedChains.filter((c) => isChainBrokenByFixes(c, simulatedFixed)).length;
+
+        const rankedPorts = [...hostPorts].map((p) => {
+          const k = `${f.ip}:${p.port}`;
+          const pts = (RISK_WEIGHT[p.risk] || 1) + (p.http_audit?.missing_security_headers?.length >= 3 ? 2 : 0);
+          const singleFixSet = new Set([k]);
+          const chainsBroken = hostRelatedChains.filter((c) => isChainBrokenByFixes(c, singleFixSet)).length;
+          return { p, k, pts, chainsBroken };
+        }).sort((a, b) => (b.chainsBroken - a.chainsBroken) || (b.pts - a.pts) || (a.p.port - b.p.port));
+
+        const playbooks = buildPlaybooks(f);
+        const verifyCmd = f.tls
+          ? `openssl s_client -connect ${f.ip}:${f.port} -servername ${f.ip} </dev/null 2>/dev/null | openssl x509 -noout -dates -subject -issuer`
+          : f.http_audit
+          ? `curl -skI http${f.port === 443 || f.port === 8443 ? "s" : ""}://${f.ip}:${f.port}/ | grep -iE "server|strict-transport|content-security|x-frame|x-content-type"`
+          : `nc -vz ${f.ip} ${f.port} && nmap -sV -p ${f.port} ${f.ip}`;
+
+        const activeCode = playbooks[activePlaybookPlatform] || playbooks.ufw;
+
+        hardeningPanel.innerHTML = `
+          <div class="sim-banner">
+            <div class="sim-scores">
+              <span style="font-size:12px">Host <strong>${esc(f.ip)}</strong> What-If Score</span>
+              <span>
+                <span class="muted">${currentScore}</span> &rarr;
+                <strong id="simProjScore" style="color:${projectedScore <= 10 ? "var(--green)" : projectedScore >= 50 ? "var(--crit)" : "var(--accent)"}">${projectedScore}/100 (${projRating})</strong>
+                ${delta < 0 ? `<span style="color:var(--green)"> (${delta})</span>` : ""}
+              </span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" style="width:${projectedScore}%;background:${projectedScore >= 50 ? "var(--crit)" : projectedScore >= 25 ? "var(--high)" : projectedScore >= 10 ? "var(--med)" : "var(--green)"}"></div></div>
+            ${hostRelatedChains.length ? `<div class="mono muted" style="font-size:11px;margin-top:7px">Attack chains broken: <strong style="color:${brokenChainsCount === hostRelatedChains.length ? "var(--green)" : "var(--accent)"}">${brokenChainsCount} / ${hostRelatedChains.length}</strong></div>` : ""}
+          </div>
+
+          <div class="section-h" style="margin-top:0">
+            <span>Simulate Remediating Ports (ROI Ranked)</span>
+            <span>
+              <button class="copy-btn" id="simAllBtn">fix all</button>
+              <button class="copy-btn" id="simResetBtn">reset</button>
+            </span>
+          </div>
+          <ul class="sim-list">
+            ${rankedPorts.map(({ p, k, pts, chainsBroken }) => {
+              const chk = simulatedFixed.has(k) ? "checked" : "";
+              return `<li class="sim-item">
+                <label>
+                  <input type="checkbox" class="sim-chk" data-k="${esc(k)}" ${chk} />
+                  <span class="mono">${p.port}/${esc(p.service)}</span>
+                  <span class="sev-dot sev-${p.risk.toLowerCase()}">${esc(p.risk)}</span>
+                  ${chainsBroken ? `<span class="mini-tag good">breaks ${chainsBroken} chain${chainsBroken > 1 ? "s" : ""}</span>` : ""}
+                </label>
+                <span class="mono muted">-${pts} pts</span>
+              </li>`;
+            }).join("")}
+          </ul>
+
+          <div class="section-h"><span>Remediation Playbook (${f.port}/${esc(f.service)})</span><button class="copy-btn" id="copyPlaybookBtn">copy</button></div>
+          <div class="playbook-tabs">
+            <button class="btn btn-sm pb-btn ${activePlaybookPlatform === "ufw" ? "btn-run" : ""}" data-pb="ufw">UFW</button>
+            <button class="btn btn-sm pb-btn ${activePlaybookPlatform === "iptables" ? "btn-run" : ""}" data-pb="iptables">iptables</button>
+            <button class="btn btn-sm pb-btn ${activePlaybookPlatform === "winps" ? "btn-run" : ""}" data-pb="winps">Windows PS</button>
+            <button class="btn btn-sm pb-btn ${activePlaybookPlatform === "svcCfg" ? "btn-run" : ""}" data-pb="svcCfg">Service Config</button>
+          </div>
+          <div class="code-block" id="playbookCode">${esc(activeCode)}</div>
+
+          <div class="section-h"><span>Verify Live Service</span><button class="copy-btn" id="copyVerifyBtn">copy</button></div>
+          <div class="code-block">${esc(verifyCmd)}</div>
+        `;
+
+        hardeningPanel.querySelectorAll(".sim-chk").forEach((el) => {
+          el.addEventListener("change", () => {
+            if (el.checked) simulatedFixed.add(el.dataset.k);
+            else simulatedFixed.delete(el.dataset.k);
+            renderHardening(f);
+          });
+        });
+        document.getElementById("simAllBtn")?.addEventListener("click", () => {
+          hostPorts.forEach((p) => simulatedFixed.add(`${f.ip}:${p.port}`));
+          renderHardening(f);
+        });
+        document.getElementById("simResetBtn")?.addEventListener("click", () => {
+          hostPorts.forEach((p) => simulatedFixed.delete(`${f.ip}:${p.port}`));
+          renderHardening(f);
+        });
+        hardeningPanel.querySelectorAll(".pb-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            activePlaybookPlatform = b.dataset.pb;
+            renderHardening(f);
+          });
+        });
+        document.getElementById("copyPlaybookBtn")?.addEventListener("click", () => copyText(activeCode, "Copied remediation playbook"));
+        document.getElementById("copyVerifyBtn")?.addEventListener("click", () => copyText(verifyCmd, "Copied verification command"));
+      }
+
+      /* ---------------- Interactive SVG Topology Graph ---------------- */
+      function applyTopoTransform() {
+        const g = document.getElementById("topoViewport");
+        if (g) g.setAttribute("transform", `translate(${topoPan.x}, ${topoPan.y}) scale(${topoPan.zoom})`);
+        const pctEl = document.getElementById("topoZoomPct");
+        if (pctEl) pctEl.textContent = `${Math.round(topoPan.zoom * 100)}%`;
+      }
+
+      function renderTopology() {
+        const hosts = (latestReport?.hosts || []).filter((h) => activeHost === "ALL" || h.ip === activeHost);
+        const focusBar = document.getElementById("topoFocusBar");
+        const activeChain = highlightedChainId ? detectedChains.find((c) => c.id === highlightedChainId) : null;
+        if (!activeChain) highlightedChainId = null;
+
+        if (focusBar) {
+          if (activeChain) {
+            focusBar.style.display = "flex";
+            focusBar.innerHTML = `<span>Tracing: <strong>${esc(activeChain.title)}</strong></span><button class="copy-btn" id="clearTopoTraceBtn">Clear</button>`;
+            document.getElementById("clearTopoTraceBtn")?.addEventListener("click", () => {
+              highlightedChainId = null;
+              renderTopology();
+            });
+          } else {
+            focusBar.style.display = "none";
+          }
+        }
+
+        if (!hosts.length) {
+          topoSvg.setAttribute("viewBox", "0 0 920 540");
+          topoSvg.innerHTML = `<text x="460" y="270" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="13">No hosts in current scan to visualize.</text>`;
+          return;
+        }
+
+        const slotHeights = hosts.map((h) => {
+          const rows = Math.max(1, Math.ceil((h.open_ports || []).length / 2));
+          return Math.max(96, rows * 36 + 32);
+        });
+        const totalSlotsH = slotHeights.reduce((a, b) => a + b, 0);
+        const W = 940;
+        const H = Math.max(540, totalSlotsH + 64);
+        topoSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+        const scannerX = 95;
+        const scannerY = H / 2;
+        const colX = hosts.length === 1 ? 360 : 330;
+
+        const focusHostSet = activeChain ? new Set([activeChain.hostIp, activeChain.targetHostIp || activeChain.hostIp]) : null;
+        const focusPortSet = activeChain ? new Set([`${activeChain.hostIp}:${activeChain.fromPort}`, `${activeChain.targetHostIp || activeChain.hostIp}:${activeChain.toPort}`]) : null;
+        const singlePortChains = new Set(detectedChains.filter((c) => !c.targetHostIp && c.fromPort === c.toPort).map((c) => `${c.hostIp}:${c.fromPort}`));
+
+        const hostCoords = new Map();
+        const portCoords = new Map();
+        let svgParts = [
+          `<defs>
+            <marker id="arrowCrit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--crit)"></path>
+            </marker>
+            <marker id="arrowAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"></path>
+            </marker>
+          </defs>`
+        ];
+
+        // Scanner hub node
+        svgParts.push(`
+          <g class="topo-scanner">
+            <circle cx="${scannerX}" cy="${scannerY}" r="36" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"></circle>
+            <circle cx="${scannerX}" cy="${scannerY}" r="43" fill="none" stroke="var(--accent)" stroke-opacity="0.25" stroke-dasharray="4 4"></circle>
+            <text x="${scannerX}" y="${scannerY - 3}" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">scanner</text>
+            <text x="${scannerX}" y="${scannerY + 13}" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="10">127.0.0.1</text>
+          </g>
+        `);
+
+        let cursorY = (H - totalSlotsH) / 2;
+
+        hosts.forEach((h, hi) => {
+          const slotH = slotHeights[hi];
+          const hx = colX + (hosts.length > 2 ? (hi % 2) * 24 : 0);
+          const hy = cursorY + slotH / 2;
+          cursorY += slotH;
+          hostCoords.set(h.ip, { x: hx, y: hy });
+
+          const hostDim = focusHostSet && !focusHostSet.has(h.ip) ? "topo-dim" : "";
+          const ratingColor = h.exposure_score >= 50 ? "var(--crit)" : h.exposure_score >= 25 ? "var(--high)" : h.exposure_score >= 10 ? "var(--med)" : "var(--green)";
+          const avgRtt = h.open_ports.length ? (h.open_ports.reduce((a, b) => a + (b.latency_ms || 0), 0) / h.open_ports.length).toFixed(1) : "—";
+          const role = inferHostRole(h);
+
+          // Link from scanner -> host
+          const midX = (scannerX + hx) / 2;
+          svgParts.push(`
+            <path class="${hostDim}" d="M ${scannerX + 36} ${scannerY} C ${midX} ${scannerY}, ${midX} ${hy}, ${hx - 71} ${hy}"
+              fill="none" stroke="var(--border-strong)" stroke-width="1.6" stroke-dasharray="5 3" />
+            <text class="${hostDim}" x="${midX}" y="${(scannerY + hy) / 2 - 5}" text-anchor="middle" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5">${avgRtt}ms</text>
+          `);
+
+          // Port satellites arranged in 2-column grid with non-overlapping corridor connectors
+          const ports = h.open_ports || [];
+          const rows = Math.max(1, Math.ceil(ports.length / 2));
+          const pStartY = hy - ((rows - 1) * 36) / 2;
+
+          ports.forEach((p, pi) => {
+            const col = pi % 2;
+            const row = Math.floor(pi / 2);
+            const px = hx + 195 + col * 144;
+            const py = pStartY + row * 36;
+            const key = `${h.ip}:${p.port}`;
+            portCoords.set(key, { x: px, y: py });
+            const isSel = key === selectedKey;
+            const isFocusPort = focusPortSet ? focusPortSet.has(key) : true;
+            const portDim = !isFocusPort ? "topo-dim" : "";
+            const hasSingleChain = singlePortChains.has(key);
+            const rColor = RISK_COLOR[p.risk] || "var(--info)";
+            const svcLabel = p.service === "microsoft-ds" ? "smb" : p.service.slice(0, 9);
+
+            const edgePath = col === 0
+              ? `M ${hx + 71} ${hy} C ${hx + 105} ${hy}, ${hx + 115} ${py}, ${px - 48} ${py}`
+              : `M ${hx + 71} ${hy} C ${hx + 108} ${hy}, ${hx + 115} ${py - 18}, ${px - 78} ${py - 18} S ${px - 62} ${py}, ${px - 48} ${py}`;
+
+            svgParts.push(`
+              <path class="${portDim}" d="${edgePath}" fill="none" stroke="${isSel ? "var(--accent)" : rColor}" stroke-opacity="${isSel ? "1" : "0.45"}" stroke-width="${isSel ? "2.2" : "1.2"}" />
+              ${hasSingleChain ? `<rect class="attack-arc ${portDim}" x="${px - 51}" y="${py - 15}" width="134" height="30" rx="15" fill="none" stroke="${rColor}" stroke-width="1.3" opacity="0.75"></rect>` : ""}
+              <g class="topo-port ${portDim}" data-key="${esc(key)}" tabindex="0" role="button" aria-label="Inspect ${esc(h.ip)} port ${p.port} ${esc(p.service)} risk ${esc(p.risk)}" style="cursor:pointer">
+                <rect x="${px - 48}" y="${py - 12}" width="128" height="24" rx="12"
+                  fill="${isSel ? "var(--surface-2)" : "var(--surface)"}"
+                  stroke="${isSel ? "var(--accent)" : rColor}" stroke-width="${isSel ? "2" : "1.2"}"></rect>
+                <circle cx="${px - 35}" cy="${py}" r="4" fill="${rColor}"></circle>
+                <text x="${px - 26}" y="${py + 4}" fill="var(--text)" font-family="var(--font-mono)" font-size="11" font-weight="600">${p.port}/${esc(svcLabel)}</text>
+              </g>
+            `);
+          });
+
+          // Host card node
+          const dashCirc = 2 * Math.PI * 15;
+          const dashOff = dashCirc * (1 - h.exposure_score / 100);
+          svgParts.push(`
+            <g class="topo-host ${hostDim}" data-host="${esc(h.ip)}" tabindex="0" role="button" aria-label="Host ${esc(h.ip)} exposure ${h.exposure_score} of 100 ${esc(role)}" style="cursor:pointer">
+              <rect x="${hx - 71}" y="${hy - 28}" width="142" height="56" rx="8"
+                fill="var(--surface)" stroke="${ratingColor}" stroke-width="1.6"></rect>
+              <circle cx="${hx - 47}" cy="${hy}" r="15" fill="none" stroke="var(--surface-2)" stroke-width="3.5"></circle>
+              <circle cx="${hx - 47}" cy="${hy}" r="15" fill="none" stroke="${ratingColor}" stroke-width="3.5"
+                stroke-dasharray="${dashCirc}" stroke-dashoffset="${dashOff}" transform="rotate(-90 ${hx - 47} ${hy})"></circle>
+              <text x="${hx - 47}" y="${hy + 3.5}" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">${h.exposure_score}</text>
+              <text x="${hx - 24}" y="${hy - 6}" fill="var(--text)" font-family="var(--font-mono)" font-size="11" font-weight="700">${esc(h.ip)}</text>
+              <text x="${hx - 24}" y="${hy + 10}" fill="var(--muted)" font-family="var(--font-mono)" font-size="9.5">${esc(role)}</text>
+            </g>
+          `);
+        });
+
+        // Draw animated attack chain arcs with directional markers
+        detectedChains.forEach((c) => {
+          const k1 = `${c.hostIp}:${c.fromPort}`;
+          const k2 = `${c.targetHostIp || c.hostIp}:${c.toPort}`;
+          const p1 = portCoords.get(k1);
+          const p2 = portCoords.get(k2);
+          if (p1 && p2 && k1 !== k2) {
+            const isChainFocused = !activeChain || activeChain.id === c.id;
+            const cx = Math.max(p1.x, p2.x) + 108;
+            const cy = (p1.y + p2.y) / 2;
+            const isCrit = c.severity === "Critical";
+            const arcColor = isCrit ? "var(--crit)" : "var(--accent)";
+            const marker = isCrit ? "url(#arrowCrit)" : "url(#arrowAccent)";
+            svgParts.push(`
+              <path class="attack-arc ${isChainFocused ? "" : "topo-dim"}" d="M ${p1.x + 80} ${p1.y} Q ${cx} ${cy} ${p2.x + 82} ${p2.y}"
+                fill="none" stroke="${arcColor}" stroke-width="${activeChain?.id === c.id ? "2.6" : "1.8"}" opacity="${isChainFocused ? "0.9" : "0.15"}" marker-end="${marker}"></path>
+            `);
+          }
+        });
+
+        topoSvg.innerHTML = `<g id="topoViewport">${svgParts.join("")}</g>`;
+        applyTopoTransform();
+
+        topoSvg.querySelectorAll(".topo-port").forEach((el) => {
+          const key = el.dataset.key;
+          const finding = flatFindings.find((f) => f._key === key);
+          el.addEventListener("click", (e) => {
+            e.stopPropagation();
+            selectFinding(key, true);
+          });
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectFinding(key, true); }
+          });
+          el.addEventListener("mouseenter", (e) => {
+            if (!finding) return;
+            topoTooltip.innerHTML = `<strong>${esc(finding.ip)}:${finding.port}/tcp (${esc(finding.service)})</strong><br/>Risk: ${esc(finding.risk)} &middot; ${finding.latency_ms ?? "—"}ms<br/><span class="muted">${esc(finding.banner || finding.security_note).slice(0, 90)}</span>`;
+            topoTooltip.style.display = "block";
+            const rect = topoSvg.getBoundingClientRect();
+            topoTooltip.style.left = `${Math.min(rect.width - 260, Math.max(10, e.clientX - rect.left + 12))}px`;
+            topoTooltip.style.top = `${Math.min(rect.height - 80, Math.max(10, e.clientY - rect.top + 12))}px`;
+          });
+          el.addEventListener("mouseleave", () => { topoTooltip.style.display = "none"; });
+        });
+
+        topoSvg.querySelectorAll(".topo-host").forEach((el) => {
+          const triggerHost = () => {
+            const ip = el.dataset.host;
+            const first = flatFindings.find((f) => f.ip === ip);
+            if (first) selectFinding(first._key, true);
+          };
+          el.addEventListener("click", (e) => { e.stopPropagation(); triggerHost(); });
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); triggerHost(); }
+          });
+        });
+      }
+
+      /* ---------------- Posture Analytics, Exposure Matrix & Attack Chains ---------------- */
+      function buildRiskDonutSvg(sevCounts, total) {
+        const order = [
+          { key: "Critical", color: "var(--crit)" },
+          { key: "High", color: "var(--high)" },
+          { key: "Medium", color: "var(--med)" },
+          { key: "Low", color: "var(--low)" },
+          { key: "Info", color: "var(--info)" },
+        ];
+        const r = 30;
+        const circ = 2 * Math.PI * r;
+        let offset = 0;
+        const segments = total > 0 ? order.map((item) => {
+          const val = sevCounts[item.key] || 0;
+          if (!val) return "";
+          const len = (val / total) * circ;
+          const seg = `<circle cx="38" cy="38" r="${r}" fill="none" stroke="${item.color}" stroke-width="10" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 38 38)"></circle>`;
+          offset += len;
+          return seg;
+        }).join("") : `<circle cx="38" cy="38" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="10"></circle>`;
+
+        return `
+          <div class="donut-wrap">
+            <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+              <circle cx="38" cy="38" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="10"></circle>
+              ${segments}
+              <text x="38" y="42" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="14" font-weight="700">${total}</text>
+            </svg>
+            <div class="donut-legend">
+              ${order.map((o) => `<div class="donut-row"><span class="sev-dot sev-${o.key.toLowerCase()}">${o.key}</span><strong>${sevCounts[o.key] || 0}</strong></div>`).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderMatrixAndChains() {
+        if (!latestReport || !(latestReport.hosts || []).length) {
+          matrixScroll.innerHTML = `<div class="empty-state"><p>Run a scan to populate Posture Analytics, Exposure Matrix, and Attack Chains.</p></div>`;
+          return;
+        }
+        const hosts = latestReport.hosts || [];
+        const allPorts = Array.from(new Set(hosts.flatMap((h) => (h.open_ports || []).map((p) => p.port)))).sort((a, b) => a - b);
+        const sevCounts = latestReport.summary?.severity_counts || {};
+        const totalOpen = latestReport.summary?.total_open_ports || flatFindings.length;
+
+        const rankedHosts = [...hosts].sort((a, b) => b.exposure_score - a.exposure_score).slice(0, 5);
+        const tacticCounts = new Map();
+        flatFindings.forEach((f) => {
+          const key = f.mitre || "T1046";
+          tacticCounts.set(key, (tacticCounts.get(key) || 0) + 1);
+        });
+        const topTactics = Array.from(tacticCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+        const postureHtml = `
+          <div class="posture-grid">
+            <div class="posture-card">
+              <div class="panel-title">Severity Distribution</div>
+              ${buildRiskDonutSvg(sevCounts, totalOpen)}
+            </div>
+            <div class="posture-card">
+              <div class="panel-title">Host Exposure Leaderboard</div>
+              <div class="host-rank-list">
+                ${rankedHosts.map((h) => {
+                  const clr = h.exposure_score >= 50 ? "var(--crit)" : h.exposure_score >= 25 ? "var(--high)" : h.exposure_score >= 10 ? "var(--med)" : "var(--green)";
+                  return `<button class="host-rank-btn" data-host="${esc(h.ip)}" title="Filter table to ${esc(h.ip)}">
+                    <div class="host-rank-top"><span>${esc(h.ip)} <span class="muted">(${esc(inferHostRole(h))})</span></span><strong style="color:${clr}">${h.exposure_score}/100</strong></div>
+                    <div class="meter-track" style="height:5px"><div class="meter-fill" style="width:${h.exposure_score}%;background:${clr}"></div></div>
+                  </button>`;
+                }).join("")}
+              </div>
+            </div>
+            <div class="posture-card">
+              <div class="panel-title">MITRE ATT&amp;CK Surface Hotspots</div>
+              <div class="mitre-cloud">
+                ${topTactics.length ? topTactics.map(([t, cnt]) =>
+                  `<button class="mitre-pill" data-q="${esc(t)}" title="Filter findings by ${esc(t)}"><span>${esc(t)}</span><strong>&times;${cnt}</strong></button>`
+                ).join("") : `<span class="muted">No exposed techniques</span>`}
+              </div>
+              <div class="muted mono" style="font-size:11px;margin-top:auto">Click any host or technique to pivot to findings</div>
+            </div>
+          </div>
+        `;
+
+        const matrixHtml = allPorts.length ? `
+          <div class="card-panel">
+            <div class="panel-head">
+              <span class="panel-title">Host &times; Port Exposure Matrix (${hosts.length} hosts &times; ${allPorts.length} open ports)</span>
+              <span class="muted mono" style="font-size:11px">Click any cell to inspect</span>
+            </div>
+            <div class="matrix-table-wrap">
+              <table class="matrix-tbl">
+                <thead>
+                  <tr>
+                    <th>Host (Exposure)</th>
+                    ${allPorts.map((p) => {
+                      const f = flatFindings.find((x) => x.port === p);
+                      return `<th>${p}<br/><span class="muted" style="font-weight:400">${esc(f?.service || "")}</span></th>`;
+                    }).join("")}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${hosts.map((h) => {
+                    const pMap = new Map((h.open_ports || []).map((p) => [p.port, p]));
+                    return `<tr>
+                      <td><strong>${esc(h.ip)}</strong> <span class="muted">(${h.exposure_score}/100)</span></td>
+                      ${allPorts.map((port) => {
+                        const found = pMap.get(port);
+                        if (!found) return `<td class="muted">&middot;</td>`;
+                        const cls = found.risk === "Critical" ? "m-crit" : found.risk === "High" ? "m-high" : found.risk === "Medium" ? "m-med" : found.risk === "Low" ? "m-low" : "m-info";
+                        return `<td class="m-cell ${cls}" data-key="${esc(h.ip + ":" + port)}" title="${esc(found.risk)} · ${found.latency_ms ?? "—"}ms">${esc(found.risk.slice(0, 4).toUpperCase())}</td>`;
+                      }).join("")}
+                    </tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : `<div class="card-panel muted">No open ports discovered across scanned hosts.</div>`;
+
+        const chainsHtml = `
+          <div class="card-panel">
+            <div class="panel-head">
+              <span class="panel-title">Correlated Attack Chains (${detectedChains.length})</span>
+              <span class="muted mono" style="font-size:11px">Multi-port &amp; cross-host lateral path synthesis</span>
+            </div>
+            ${detectedChains.length ? `
+              <div class="chain-grid">
+                ${detectedChains.map((c) => `
+                  <div class="chain-card ${esc(c.severity)}">
+                    <div class="chain-top">
+                      <div class="chain-title">${esc(c.title)}</div>
+                      <span class="sev-dot sev-${c.severity.toLowerCase()}">${esc(c.severity)}</span>
+                    </div>
+                    <div class="chain-nodes">${esc(c.nodes)}</div>
+                    <div class="chain-desc">${esc(c.desc)}</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px">
+                      <span class="chip">MITRE ${esc(c.mitre)}</span>
+                      <span style="display:flex;gap:5px">
+                        <button class="btn btn-sm chain-trace" data-chain="${esc(c.id)}">Trace in Topology</button>
+                        <button class="btn btn-sm chain-jump" data-key="${esc(c.hostIp + ":" + c.fromPort)}">Inspect Pivot</button>
+                      </span>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            ` : `<p class="muted" style="margin:0">No multi-port or cross-host attack chains detected in this scan.</p>`}
+          </div>
+        `;
+
+        matrixScroll.innerHTML = postureHtml + chainsHtml + matrixHtml;
+
+        matrixScroll.querySelectorAll(".m-cell, .chain-jump").forEach((el) => {
+          el.addEventListener("click", () => {
+            selectFinding(el.dataset.key, true);
+          });
+        });
+        matrixScroll.querySelectorAll(".chain-trace").forEach((el) => {
+          el.addEventListener("click", () => {
+            highlightedChainId = el.dataset.chain;
+            const ch = detectedChains.find((x) => x.id === highlightedChainId);
+            if (ch && ch.targetHostIp && activeHost !== "ALL") {
+              activeHost = "ALL";
+              syncHostTabActiveUI();
+            }
+            if (ch) selectFinding(`${ch.hostIp}:${ch.fromPort}`, false);
+            switchLeftView("topology");
+          });
+        });
+        matrixScroll.querySelectorAll(".host-rank-btn").forEach((el) => {
+          el.addEventListener("click", () => {
+            activeHost = el.dataset.host;
+            syncHostTabActiveUI();
+            switchLeftView("table");
+            renderTable();
+          });
+        });
+        matrixScroll.querySelectorAll(".mitre-pill").forEach((el) => {
+          el.addEventListener("click", () => {
+            searchBox.value = el.dataset.q;
+            switchLeftView("table");
+            renderTable();
+          });
+        });
+      }
+
+      /* ---------------- Executive Brief & Markdown Export ---------------- */
+      function buildMarkdownBrief() {
+        if (!latestReport) return "";
+        const r = latestReport;
+        const s = r.summary || { severity_counts: {} };
+        const sev = s.severity_counts || {};
+        const lines = [
+          `# portwatch Recon & Exposure Assessment`,
+          ``,
+          `- **Target:** \`${r.target_input}\``,
+          `- **Ports:** \`${r.port_input || "common"}\``,
+          `- **Timestamp (UTC):** ${r.timestamp_utc}`,
+          `- **Duration:** ${r.duration_seconds}s (${r.hosts?.length || 0} hosts, ${s.total_open_ports || 0} open ports)`,
+          `- **Severity Summary:** Critical: ${sev.Critical || 0} | High: ${sev.High || 0} | Medium: ${sev.Medium || 0} | Low: ${sev.Low || 0} | Info: ${sev.Info || 0}`,
+          ``
+        ];
+
+        if (detectedChains.length) {
+          lines.push(`## Correlated Attack Chains`, ``);
+          detectedChains.forEach((c, i) => {
+            lines.push(`${i + 1}. **[${c.severity}] ${c.title}** (\`${c.mitre}\`)`);
+            lines.push(`   - Path: \`${c.nodes}\``);
+            lines.push(`   - Risk: ${c.desc}`);
+          });
+          lines.push(``);
+        }
+
+        lines.push(`## Host Findings & Remediation`, ``);
+        (r.hosts || []).forEach((h) => {
+          lines.push(`### ${h.ip}${h.hostname ? ` (${h.hostname})` : ""} — Exposure ${h.exposure_score}/100 [${h.exposure_rating}]`);
+          if (!h.open_ports?.length) {
+            lines.push(`- No open ports discovered.`, ``);
+            return;
+          }
+          h.open_ports.forEach((p) => {
+            const note = analystNotes[`${h.ip}:${p.port}`];
+            lines.push(`- **${p.port}/tcp (${p.service})** — **${p.risk}** | MITRE \`${p.mitre}\` | RTT ${p.latency_ms ?? "—"}ms`);
+            if (p.banner) lines.push(`  - Banner: \`${p.banner}\``);
+            lines.push(`  - Guidance: ${p.security_note}`);
+            if (note) lines.push(`  - Analyst Note: ${note}`);
+          });
+          lines.push(``);
+        });
+        return lines.join("\n");
+      }
+
+      function closeBriefModal() {
+        briefModal.classList.remove("open");
+        if (lastFocusBeforeModal && typeof lastFocusBeforeModal.focus === "function") {
+          lastFocusBeforeModal.focus();
+        }
+        lastFocusBeforeModal = null;
+      }
+
+      function openBriefModal() {
+        if (!latestReport) return;
+        lastFocusBeforeModal = document.activeElement;
+        const r = latestReport;
+        const s = r.summary || { severity_counts: {} };
+        const sev = s.severity_counts || {};
+        briefMeta.textContent = `${r.target_input} · ${(r.timestamp_utc || "").slice(0, 19).replace("T", " ")} UTC · ${r.duration_seconds}s`;
+
+        briefBody.innerHTML = `
+          <div class="brief-grid">
+            <div class="kv-box"><div class="kv-label">Hosts Scanned</div><div class="kv-val">${r.hosts?.length || 0}</div></div>
+            <div class="kv-box"><div class="kv-label">Open Ports</div><div class="kv-val">${s.total_open_ports || 0}</div></div>
+            <div class="kv-box"><div class="kv-label">Critical / High</div><div class="kv-val" style="color:var(--crit)">${sev.Critical || 0} / ${sev.High || 0}</div></div>
+            <div class="kv-box"><div class="kv-label">Attack Chains</div><div class="kv-val" style="color:var(--accent)">${detectedChains.length}</div></div>
+          </div>
+
+          ${detectedChains.length ? `
+            <div class="section-h">Correlated Attack Paths</div>
+            <ul class="diff-list">
+              ${detectedChains.map((c) => `<li class="diff-row"><div><strong>${esc(c.title)}</strong><div class="muted">${esc(c.nodes)} — ${esc(c.desc)}</div></div><span class="sev-dot sev-${c.severity.toLowerCase()}">${esc(c.severity)}</span></li>`).join("")}
+            </ul>
+          ` : ""}
+
+          ${(r.hosts || []).map((h) => `
+            <div class="section-h">${esc(h.ip)} ${h.hostname ? `(${esc(h.hostname)})` : ""} — Exposure ${h.exposure_score}/100 (${esc(h.exposure_rating)})</div>
+            <ul class="diff-list">
+              ${(h.open_ports || []).map((p) => {
+                const note = analystNotes[`${h.ip}:${p.port}`];
+                return `<li class="diff-row" style="align-items:flex-start">
+                  <div>
+                    <strong>${p.port}/tcp (${esc(p.service)})</strong> &middot; <span class="muted">${esc(p.mitre)}</span>
+                    <div class="muted">${esc(p.security_note)}</div>
+                    ${p.banner ? `<div class="mono" style="font-size:11px;margin-top:3px">${esc(p.banner)}</div>` : ""}
+                    ${note ? `<div style="color:var(--accent);font-size:11.5px;margin-top:3px">Note: ${esc(note)}</div>` : ""}
+                  </div>
+                  <span class="sev-dot sev-${p.risk.toLowerCase()}">${esc(p.risk)}</span>
+                </li>`;
+              }).join("") || `<li class="diff-row muted">No open ports</li>`}
+            </ul>
+          `).join("")}
+        `;
+        briefModal.classList.add("open");
+        document.getElementById("closeBriefBtn")?.focus();
+      }
+
+      /* ---------------- Report Ingestion ---------------- */
+      function ingestReport(report) {
+        latestReport = report;
+        exportJsonBtn.disabled = false;
+        exportCsvBtn.disabled = false;
+        briefBtn.disabled = false;
+
+        detectedChains = detectAttackChains(report);
+        flatFindings = [];
+
+        (report.hosts || []).forEach((h) => {
+          (h.open_ports || []).forEach((p) => {
+            const enriched = {
+              ...p,
+              cwe: p.cwe || PORT_CWE[p.port] || "CWE-284",
+              ip: h.ip,
+              hostname: h.hostname || "",
+              exposure_score: h.exposure_score,
+              exposure_rating: h.exposure_rating,
+              _key: `${h.ip}:${p.port}`,
+            };
+            enriched._meta = parseBannerMeta(enriched);
+            enriched._tlsGrade = enriched.tls && !enriched.tls.error ? gradeTls(enriched.tls) : null;
+            enriched._httpGrade = enriched.http_audit ? gradeHttp(enriched.http_audit) : null;
+            enriched._search = `${h.ip} ${h.hostname || ""} ${p.port} ${p.service} ${p.risk} ${p.mitre} ${enriched.cwe} ${p.banner || ""} ${enriched._meta.software} ${p.security_note}`.toLowerCase();
+            flatFindings.push(enriched);
+          });
+        });
+
+        renderSummary(report);
+        renderHostTabs(report);
+        renderTable();
+        renderTopology();
+        renderMatrixAndChains();
+      }
+
+      /* ---------------- View & Tab Switching ---------------- */
+      function switchLeftView(viewName) {
+        activeView = viewName;
+        document.querySelectorAll(".view-btn").forEach((b) => {
+          const act = b.dataset.view === viewName;
+          b.classList.toggle("active", act);
+          b.setAttribute("aria-selected", act ? "true" : "false");
+        });
+        document.querySelectorAll(".left-view").forEach((v) => v.classList.remove("active"));
+        document.getElementById(`view-${viewName}`).classList.add("active");
+        if (viewName === "topology") renderTopology();
+        if (viewName === "matrix") renderMatrixAndChains();
+      }
+
+      function switchRightTab(tabName) {
+        document.querySelectorAll(".rtab").forEach((x) => {
+          const act = x.dataset.rtab === tabName;
+          x.classList.toggle("active", act);
+          x.setAttribute("aria-selected", act ? "true" : "false");
+        });
+        document.querySelectorAll(".pane-panel").forEach((p) => p.classList.remove("active"));
+        document.getElementById(`panel-${tabName}`).classList.add("active");
+      }
+
+      /* ---------------- Scan Execution ---------------- */
+      function setScanningState(isScanning) {
+        scanBtn.disabled = isScanning;
+        cancelBtn.style.display = isScanning ? "inline-flex" : "none";
+        progressTrack.style.display = isScanning ? "block" : "none";
+        if (!isScanning) progressFill.style.width = "0%";
+      }
+
+      async function cancelActiveScan() {
+        if (activeAbort) activeAbort.abort();
+        if (liveBackend && activeScanId) {
+          try {
+            await fetch("/api/scan/cancel", {
+              method: "POST",
+              headers: apiHeaders({ "Content-Type": "application/json" }),
+              body: JSON.stringify({ scan_id: activeScanId })
+            });
+          } catch (_) {}
+        }
+        log("scan stopped by user", "log-warn");
+        showToast("Scan stopped");
+      }
+
+      async function runScan() {
+        errorBar.style.display = "none";
+        updateCliPreview();
+        const target = targetInput.value.trim();
+        const ports = portInput.value.trim() || "common";
+        if (!target) {
+          errorBar.textContent = "Enter at least one IP, IP range, or CIDR subnet.";
+          errorBar.style.display = "block";
+          return;
+        }
+
+        const opts = {
+          banner: document.getElementById("optBanner").checked,
+          http_audit: document.getElementById("optHttp").checked,
+          tls: document.getElementById("optTls").checked,
+        };
+
+        if (activeAbort) {
+          activeAbort.abort();
+        }
+        const myAbort = new AbortController();
+        activeAbort = myAbort;
+        setScanningState(true);
+        activeScanId = null;
+        flatFindings = [];
+        findingsBody.innerHTML = `<tr><td colspan="6" class="empty-state"><p>Probing ${esc(target)}...</p></td></tr>`;
+        log(`scan start -> target="${target}" ports="${ports}"`);
+
+        try {
+          if (liveBackend) {
+            const resp = await fetch("/api/scan/stream", {
+              method: "POST",
+              headers: apiHeaders({ "Content-Type": "application/json" }),
+              signal: myAbort.signal,
+              body: JSON.stringify({ targets: target, ports, ...opts })
+            });
+            if (!resp.ok) {
+              const errData = await resp.json().catch(() => ({ error: "Scan failed" }));
+              throw new Error(errData.error || `HTTP ${resp.status}`);
+            }
+
+            const streamHosts = new Map();
+            const liveDraft = {
+              scanner_version: "5.1.0", engine: backendEngine,
+              target_input: target, port_input: ports,
+              timestamp_utc: new Date().toISOString(), duration_seconds: 0,
+              summary: { targets_expanded: 0, hosts_scanned: 0, ports_per_host: 0, total_open_ports: 0, severity_counts: { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 } },
+              hosts: []
+            };
+
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder();
+            let buf = "";
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buf += decoder.decode(value, { stream: true });
+              const chunks = buf.split("\n\n");
+              buf = chunks.pop() || "";
+              for (const chunk of chunks) {
+                let evt = "message", dataStr = "";
+                chunk.split("\n").forEach((line) => {
+                  if (line.startsWith("event:")) evt = line.slice(6).trim();
+                  if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+                });
+                if (!dataStr) continue;
+                const payload = JSON.parse(dataStr);
+                if (evt === "started") {
+                  activeScanId = payload.scan_id;
+                } else if (evt === "progress") {
+                  const pct = Math.round((payload.completed / Math.max(1, payload.total)) * 100);
+                  progressFill.style.width = `${pct}%`;
+                  document.getElementById("stProg").textContent = `${pct}%`;
+                } else if (evt === "port_open") {
+                  log(`open ${payload.ip}:${payload.finding.port}/tcp (${payload.finding.service}, ${payload.finding.risk})`, "log-ok");
+                  let hObj = streamHosts.get(payload.ip);
+                  if (!hObj) {
+                    hObj = { ip: payload.ip, hostname: "", open_port_count: 0, exposure_score: 0, exposure_rating: "Minimal", open_ports: [] };
+                    streamHosts.set(payload.ip, hObj);
+                    liveDraft.hosts = Array.from(streamHosts.values());
+                  }
+                  hObj.open_ports.push(payload.finding);
+                  finalizeReportStats(liveDraft);
+                  ingestReport(liveDraft);
+                } else if (evt === "done" || evt === "cancelled") {
+                  ingestReport(payload.report);
+                  log(`${evt} in ${payload.report.duration_seconds}s (${payload.report.summary.total_open_ports} open)`, evt === "done" ? "log-ok" : "log-warn");
+                  await refreshHistory();
+                } else if (evt === "error") {
+                  throw new Error(payload.error || "Scan error");
+                }
+              }
+            }
+          } else {
+            const { ips, truncatedCount } = parseTargetsClient(target);
+            const portSet = parsePortsClient(ports);
+            if (truncatedCount > 0) {
+              log(`preview mode capped large range display (+${truncatedCount} additional subnet IPs omitted in standalone simulation)`, "log-warn");
+            }
+            const report = {
+              scan_id: nextDemoScanId(),
+              scanner_version: "5.1.0",
+              engine: "preview",
+              target_input: target,
+              port_input: ports,
+              timestamp_utc: new Date().toISOString(),
+              duration_seconds: 0.36,
+              cancelled: false,
+              summary: { targets_expanded: ips.length, hosts_scanned: 0, ports_per_host: portSet.size, total_open_ports: 0, severity_counts: { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 } },
+              hosts: []
+            };
+
+            for (let i = 0; i < ips.length; i++) {
+              if (myAbort.signal.aborted) { report.cancelled = true; break; }
+              const ip = ips[i];
+              const { hostname, candidates } = buildDemoCandidates(ip);
+              const openPorts = candidates.filter((c) => portSet.has(c.port)).map((c) => applyProbeFlags(c, opts));
+              report.hosts.push({ ip, hostname, open_port_count: openPorts.length, exposure_score: 0, exposure_rating: "Minimal", open_ports: openPorts });
+              report.summary.hosts_scanned = report.hosts.length;
+              finalizeReportStats(report);
+              if (activeAbort === myAbort) ingestReport(report);
+
+              const pct = Math.round(((i + 1) / ips.length) * 100);
+              progressFill.style.width = `${pct}%`;
+              document.getElementById("stProg").textContent = `${pct}%`;
+              if (i < ips.length - 1) await new Promise((r) => setTimeout(r, 75));
+              if (myAbort.signal.aborted) { report.cancelled = true; break; }
+            }
+
+            if (activeAbort !== myAbort && myAbort.signal.aborted) return;
+
+            demoHistory.unshift(report);
+            if (demoHistory.length > 20) demoHistory = demoHistory.slice(0, 20);
+            persistDemoHistory();
+            renderHistoryList(demoHistory.map(toHistorySummary));
+            ingestReport(report);
+
+            const baseId = Number(baselineSelect.value);
+            const base = demoHistory.find((x) => x.scan_id === baseId) || demoHistory[demoHistory.length - 1];
+            if (base && base.scan_id !== report.scan_id) {
+              compareSelect.value = String(report.scan_id);
+              renderDiff(computeClientDiff(base, report));
+            }
+            log(`preview scan #${report.scan_id} ${report.cancelled ? "stopped" : "finished"} (${report.summary.total_open_ports} open)`, report.cancelled ? "log-warn" : "log-ok");
+          }
+        } catch (err) {
+          if (err.name !== "AbortError" && !myAbort.signal.aborted) {
+            errorBar.textContent = err.message;
+            errorBar.style.display = "block";
+            findingsBody.innerHTML = `<tr><td colspan="6" class="empty-state"><p>${esc(err.message)}</p></td></tr>`;
+            log(`error: ${err.message}`, "log-err");
+          }
+        } finally {
+          if (activeAbort === myAbort) {
+            setScanningState(false);
+            activeScanId = null;
+            activeAbort = null;
+          }
+        }
+      }
+
+      /* ---------------- Backend Detection ---------------- */
+      async function detectBackend() {
+        if (!SESSION_TOKEN || SESSION_TOKEN === "__SESSION_" + "TOKEN__") {
+          liveBackend = false;
+        } else {
+          try {
+            const r = await fetch("/api/health", { cache: "no-store" });
+            if (r.ok) {
+              const info = await r.json().catch(() => ({}));
+              liveBackend = true;
+              backendEngine = info.engine || BOOT_ENGINE || "node";
+            }
+          } catch (_) {
+            liveBackend = false;
+          }
+        }
+
+        if (liveBackend) {
+          envLabel.textContent = backendEngine === "python" ? "local python" : "live node engine";
+          envTag.className = "env-tag live";
+          log(`connected to local ${backendEngine} recon engine`, "log-ok");
+          await refreshHistory();
+        } else {
+          envLabel.textContent = "lab preview";
+          envTag.className = "env-tag";
+          log("running in standalone preview — run `node server.mjs` for live TCP/TLS/HTTP sockets", "log-warn");
+          seedDemoHistory();
+        }
+        updateCliPreview();
+      }
+
+      /* ---------------- Import & Export ---------------- */
+      function importJsonText(text, sourceName = "imported file") {
+        let parsed;
+        try { parsed = JSON.parse(text); } catch {
+          showToast("Invalid JSON report");
+          log(`import failed: invalid JSON in ${sourceName}`, "log-err");
+          return;
+        }
+        if (!parsed || !Array.isArray(parsed.hosts)) {
+          showToast("JSON missing required 'hosts' array");
+          return;
+        }
+        if (parsed.analyst_notes && typeof parsed.analyst_notes === "object") {
+          analystNotes = { ...analystNotes, ...parsed.analyst_notes };
+          try { localStorage.setItem(NOTES_KEY, JSON.stringify(analystNotes)); } catch (_) {}
+        }
+        const imported = {
+          ...parsed,
+          scan_id: nextDemoScanId(),
+          engine: "imported",
+          target_input: parsed.target_input || sourceName,
+          timestamp_utc: parsed.timestamp_utc || new Date().toISOString(),
+          summary: parsed.summary || { targets_expanded: parsed.hosts.length, hosts_scanned: parsed.hosts.length, ports_per_host: 0, total_open_ports: 0, severity_counts: {} }
+        };
+        finalizeReportStats(imported);
+        if (!liveBackend) {
+          demoHistory.unshift(imported);
+          persistDemoHistory();
+          renderHistoryList(demoHistory.map(toHistorySummary));
+        }
+        ingestReport(imported);
+        log(`imported report "${sourceName}" (${imported.summary.total_open_ports} open ports)`, "log-ok");
+        showToast(`Imported ${imported.hosts.length} host(s)`);
+      }
+
+      function download(content, name, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = name; a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      /* ---------------- Event Wiring ---------------- */
+      exportJsonBtn.addEventListener("click", () => {
+        if (!latestReport) return;
+        const enriched = { ...latestReport, attack_chains: detectedChains, analyst_notes: analystNotes };
+        download(JSON.stringify(enriched, null, 2), "portwatch_report.json", "application/json");
+        showToast("Exported JSON report");
+      });
+
+      exportCsvBtn.addEventListener("click", () => {
+        if (!flatFindings.length) return;
+        const cols = ["ip", "hostname", "port", "service", "risk", "mitre", "cwe", "latency_ms", "banner", "security_note", "analyst_note"];
+        const lines = [cols.join(",")].concat(
+          flatFindings.map((f) => cols.map((c) => {
+            const val = c === "analyst_note" ? (analystNotes[f._key] || "") : (f[c] ?? "");
+            return `"${String(val).replace(/"/g, '""')}"`;
+          }).join(","))
+        );
+        download(lines.join("\n"), "portwatch_report.csv", "text/csv");
+        showToast("Exported CSV report");
+      });
+
+      importBtn.addEventListener("click", () => importFileInput.click());
+      importFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        importJsonText(await file.text(), file.name);
+        importFileInput.value = "";
+      });
+
+      window.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drag-over"); });
+      window.addEventListener("dragleave", (e) => { if (e.relatedTarget === null) document.body.classList.remove("drag-over"); });
+      window.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        document.body.classList.remove("drag-over");
+        const file = e.dataTransfer?.files?.[0];
+        if (file) importJsonText(await file.text(), file.name);
+      });
+
+      briefBtn.addEventListener("click", openBriefModal);
+      document.getElementById("closeBriefBtn").addEventListener("click", closeBriefModal);
+      briefModal.addEventListener("click", (e) => { if (e.target === briefModal) closeBriefModal(); });
+      briefModal.addEventListener("keydown", (e) => {
+        if (e.key !== "Tab" || !briefModal.classList.contains("open")) return;
+        const focusables = Array.from(briefModal.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")).filter((el) => !el.disabled);
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+      document.getElementById("copyMdBtn").addEventListener("click", () => copyText(buildMarkdownBrief(), "Copied Markdown brief"));
+      document.getElementById("downloadMdBtn").addEventListener("click", () => {
+        download(buildMarkdownBrief(), "portwatch_brief.md", "text/markdown");
+        showToast("Downloaded Markdown brief");
+      });
+      document.getElementById("printBriefBtn").addEventListener("click", () => window.print());
+
+      document.getElementById("copyCliBtn").addEventListener("click", () => copyText(cliPreview.textContent, "Copied CLI command"));
+      themeBtn.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+      document.querySelectorAll("th.sortable").forEach((th) => {
+        th.addEventListener("click", () => {
+          const col = th.dataset.sort;
+          if (sortCol === col) sortDir *= -1;
+          else { sortCol = col; sortDir = 1; }
+          document.querySelectorAll("th.sortable").forEach((x) => x.setAttribute("aria-sort", "none"));
+          th.setAttribute("aria-sort", sortDir === 1 ? "ascending" : "descending");
+          renderTable();
+        });
+      });
+
+      document.querySelectorAll(".preset-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          targetInput.value = b.dataset.t;
+          portInput.value = b.dataset.p;
+          updateCliPreview();
+          runScan();
+        });
+      });
+
+      document.querySelectorAll(".view-btn").forEach((b) => {
+        b.addEventListener("click", () => switchLeftView(b.dataset.view));
+      });
+
+      document.querySelectorAll(".rtab").forEach((t) => {
+        t.addEventListener("click", () => switchRightTab(t.dataset.rtab));
+      });
+
+      document.querySelectorAll("#sevPills .sev-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          sevSelect.value = chip.dataset.sev;
+          syncSevUI();
+          renderTable();
+        });
+      });
+
+      document.getElementById("peakHostBtn").addEventListener("click", (e) => {
+        const ip = e.currentTarget.dataset.ip;
+        if (!ip) return;
+        activeHost = ip;
+        syncHostTabActiveUI();
+        renderTable();
+        const first = flatFindings.find((f) => f.ip === ip);
+        if (first) selectFinding(first._key, true);
+      });
+
+      document.getElementById("chainsBtn").addEventListener("click", () => switchLeftView("matrix"));
+
+      // Topology Pan & Zoom
+      document.getElementById("topoZoomIn").addEventListener("click", () => {
+        topoPan.zoom = Math.min(2.4, Number((topoPan.zoom + 0.2).toFixed(2)));
+        applyTopoTransform();
+      });
+      document.getElementById("topoZoomOut").addEventListener("click", () => {
+        topoPan.zoom = Math.max(0.55, Number((topoPan.zoom - 0.2).toFixed(2)));
+        applyTopoTransform();
+      });
+      document.getElementById("topoFit").addEventListener("click", () => {
+        topoPan.x = 0; topoPan.y = 0; topoPan.zoom = 1;
+        applyTopoTransform();
+      });
+      topoSvg.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".topo-port, .topo-host")) return;
+        topoPan.dragging = true;
+        topoPan.startX = e.clientX - topoPan.x;
+        topoPan.startY = e.clientY - topoPan.y;
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!topoPan.dragging) return;
+        topoPan.x = e.clientX - topoPan.startX;
+        topoPan.y = e.clientY - topoPan.startY;
+        applyTopoTransform();
+      });
+      window.addEventListener("mouseup", () => { topoPan.dragging = false; });
+      topoSvg.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        topoPan.zoom = Math.max(0.55, Math.min(2.4, Number((topoPan.zoom + delta).toFixed(2))));
+        applyTopoTransform();
+      }, { passive: false });
+
+      ["targetInput", "portInput", "optBanner", "optHttp", "optTls"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", updateCliPreview);
+        document.getElementById(id).addEventListener("change", updateCliPreview);
+      });
+
+      document.getElementById("runDiffBtn").addEventListener("click", runDiff);
+      document.getElementById("clearLogBtn").addEventListener("click", () => { consoleLines.innerHTML = ""; });
+      document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+        if (liveBackend) { showToast("Use per-scan Delete in live mode"); return; }
+        demoHistory = [];
+        persistDemoHistory();
+        renderHistoryList([]);
+        showToast("Cleared preview history");
+      });
+
+      sevSelect.addEventListener("change", () => { syncSevUI(); renderTable(); });
+      searchBox.addEventListener("input", renderTable);
+      scanBtn.addEventListener("click", runScan);
+      cancelBtn.addEventListener("click", cancelActiveScan);
+
+      document.addEventListener("keydown", (e) => {
+        const tag = document.activeElement?.tagName;
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+          e.preventDefault(); runScan();
+        } else if (e.key === "Escape") {
+          if (briefModal.classList.contains("open")) {
+            closeBriefModal();
+          } else if (searchBox.value || activeHost !== "ALL" || sevSelect.value !== "ALL") {
+            resetAllFilters();
+          }
+        } else if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
+          e.preventDefault(); searchBox.focus();
+        } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && visibleFindings.length && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+          e.preventDefault();
+          const idx = visibleFindings.findIndex((f) => f._key === selectedKey);
+          const next = e.key === "ArrowDown" ? Math.min(visibleFindings.length - 1, idx + 1) : Math.max(0, idx - 1);
+          selectFinding(visibleFindings[next]._key);
+        }
+      });
+
+      detectBackend().then(() => {
+        if (!liveBackend) runScan();
+      });
+    })();
+  </script>
+</body>
+</html>
